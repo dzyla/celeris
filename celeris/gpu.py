@@ -191,39 +191,42 @@ def is_gpu(dev) -> bool:
     return _tdev(dev).type in ("cuda", "xpu", "mps")
 
 
-_REPEATABLE = [0, None, threading.Lock()]       # callers inside repeatable(), the setting before the first, its lock
+def weighted_bins(index: torch.Tensor, weights: torch.Tensor, minlength: int = 0) -> torch.Tensor:
+    """Weighted bincount with a fixed reduction order when deterministic algorithms are enabled."""
+    if not index.is_cuda or not torch.are_deterministic_algorithms_enabled():
+        return torch.bincount(index, weights=weights, minlength=minlength)
+    size = max(minlength, int(index.max()) + 1) if index.numel() else minlength
+    dtype = torch.float32 if weights.dtype == torch.float32 else torch.float64
+    return weights.new_zeros(size, dtype=dtype).index_add_(0, index.long(), weights.to(dtype))
+
+
+_ORDER_LOCK = threading.Lock()
+_ORDER_MODES: list[int] = []
 
 
 @contextlib.contextmanager
-def repeatable():
-    """Work whose result must be the same from one run to the next on one machine (a model refinement: its weight
-    trials and rotamer decisions are thresholds on the minimised coordinates). A GPU's sums over repeated indices -
-    the gradient of x[index], index_add - are added in an order that differs between processes, and an L-BFGS
-    carries that last bit into the third decimal of the coordinates; inside this block torch's order-fixed kernels
-    are used (torch.use_deterministic_algorithms, warn_only: an operation without one runs as before). The setting is
-    the process's: it is held while any caller is inside and put back by the last.
-    Only with CELERIS_REPEATABLE=1: the fixed order is another rounding, so a refinement at a threshold can land on
-    its other side (2 of 9 development entries chose another weight), and it costs 0 - 25 % of a refinement's time
-    on a mid-range card (the sums' indices are sorted at every evaluation)."""
-    if os.environ.get("CELERIS_REPEATABLE", "0") != "1":        # (off unless asked for: see below)
+def repeatable(*, strict: bool = False) -> Iterator[None]:
+    """Use fixed-order reductions for particle reconstruction. CELERIS_REPEATABLE=0 opts out.
+
+    Model refinement remains opt-in (CELERIS_REPEATABLE=1) and warns for unsupported operations.
+    The torch setting is process-wide. Keep the strongest active request, including the caller's
+    setting, even when jobs overlap or exit out of order.
+    """
+    if os.environ.get("CELERIS_REPEATABLE", "1" if strict else "0") != "1":
         yield
         return
-    lock = _REPEATABLE[2]
-    with lock:
-        if _REPEATABLE[0] == 0:
-            import warnings
-            _REPEATABLE[1] = (torch.are_deterministic_algorithms_enabled(),
-                              torch.is_deterministic_algorithms_warn_only_enabled())
-            warnings.filterwarnings("ignore", message=".*does not have a deterministic implementation.*")
-            torch.use_deterministic_algorithms(True, warn_only=True)
-        _REPEATABLE[0] += 1
+    mode = 2 if strict else 1  # torch deterministic debug modes: 0 default, 1 warn, 2 error
+    with _ORDER_LOCK:
+        if not _ORDER_MODES:
+            _ORDER_MODES.append(torch.get_deterministic_debug_mode())
+        _ORDER_MODES.append(mode)
+        torch.set_deterministic_debug_mode(max(_ORDER_MODES))
     try:
         yield
     finally:
-        with lock:
-            _REPEATABLE[0] -= 1
-            if _REPEATABLE[0] == 0:
-                torch.use_deterministic_algorithms(_REPEATABLE[1][0], warn_only=_REPEATABLE[1][1])
+        with _ORDER_LOCK:
+            _ORDER_MODES.remove(mode)
+            torch.set_deterministic_debug_mode(_ORDER_MODES.pop() if len(_ORDER_MODES) == 1 else max(_ORDER_MODES))
 
 
 # Unified memory can leave tens of GiB free while the GPU also drives the display. Bound a batch's estimated

@@ -133,7 +133,7 @@ def _cross(c, th, b=B):
 
 
 def _run(noise, signal=True, perturb=3.0, res_start=15.0, b=B, n=N, seed=0, phantom=0, spread=5.5, align_circle=0.0,
-         band=True, **kw):
+         band=True, return_tensors=False, **kw):
     """One refinement of n simulated particles at box b (B, N: the GPU tests; tests/test_refine_honesty_cpu.py runs a
     smaller case); seed > 0: other poses, noise and start errors (seed 0: the seeds every test was measured with);
     phantom > 0: another lumpy map (_particle's seed); spread: the phantom's blob spread (px), its size in the box;
@@ -188,6 +188,8 @@ def _run(noise, signal=True, perturb=3.0, res_start=15.0, b=B, n=N, seed=0, phan
         mk = ab.refine_particles.last_mask
         mk = ab.fsc_sphere(B, clf.p.diameter_a, APIX, dev) if mk is None else mk
         f_job = ab.corrected_masked_fsc(h1, h2, mk)
+    if return_tensors:
+        return Af, h1, h2, f_job
     avg = 0.5 * (h1 + h2)
     tr = A.transpose(1, 2) @ Af.cpu()
     err = torch.rad2deg(torch.arccos(((tr.diagonal(dim1=-2, dim2=-1).sum(-1) - 1) / 2).clamp(-1, 1)))
@@ -198,6 +200,20 @@ def _run(noise, signal=True, perturb=3.0, res_start=15.0, b=B, n=N, seed=0, phan
                 true=_cross(_fsc(avg * mk, truth * mk), 0.5, B),
                 unmasked=_cross(_fsc(h1, h2), 0.143, B), unmasked_true=_cross(_fsc(avg, truth), 0.5, B),
                 pose=float(err.median()), pose_start=float(start_err.median()))
+
+
+def test_ordered_refinement_repeats_bit_for_bit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Compare poses, both unfiltered half maps and the FSC, including signed zeros."""
+    monkeypatch.delenv("CELERIS_REPEATABLE", raising=False)
+    before = torch.get_deterministic_debug_mode()
+    with gpu.repeatable(strict=True):
+        assert torch.get_deterministic_debug_mode() == 2
+        opts = dict(b=48, n=336, n_iter=3, return_tensors=True)
+        a, b = _run(1.5, **opts), _run(1.5, **opts)
+        for x, y in zip(a, b, strict=True):
+            assert x.dtype == y.dtype and x.shape == y.shape
+            assert torch.equal(x.contiguous().view(torch.uint8), y.contiguous().view(torch.uint8))
+    assert torch.get_deterministic_debug_mode() == before
 
 
 def test_reported_resolution_is_the_maps():

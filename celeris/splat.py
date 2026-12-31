@@ -51,6 +51,8 @@ def enabled(t: torch.Tensor, scatter: bool = False, score: bool = False) -> bool
     """Whether the kernels may run on tensor t's device. scatter: a kernel adding into a grid with float atomics;
     score: the fused scoring - both off on ROCm unless CELERIS_SPLAT_SCATTER / CELERIS_SPLAT_SCORE=1 (slower there
     than the torch paths, module docstring), off everywhere with 0."""
+    if scatter and torch.are_deterministic_algorithms_enabled():
+        return False
     if os.environ.get("CELERIS_SPLAT", "1") == "0":
         return False
     for on, var in ((scatter, "CELERIS_SPLAT_SCATTER"), (score, "CELERIS_SPLAT_SCORE")):

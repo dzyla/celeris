@@ -30,7 +30,7 @@ from typing import ClassVar
 import numpy as np
 import torch
 
-from . import scratch
+from . import gpu, scratch
 from .project import PARTICLE_JOBS, Job, Project, logged, put_json
 
 
@@ -589,6 +589,7 @@ def optics_numbers(o: dict) -> dict:
 
 
 @logged
+@gpu.repeatable(strict=True)
 def run_ctf_refine(project: Project, job, log=print) -> dict:
     from . import abinitio as ab
     from .engine import TWO_PI, freqs, release_cache
@@ -855,7 +856,12 @@ def run_ctf_refine(project: Project, job, log=print) -> dict:
     F = int(band.sum())
     on_sphere = zeta is not None
     nsh = int(shell.max()) + 1
-    rp, rc = torch.zeros(nsh, device=dev), torch.zeros(nsh, device=dev)
+    # CUDA atomics combine many pixels in varying order. Small noise-weight
+    # changes can move particles between curvature bins in _shrink. Widen
+    # just the shell sums, then keep the original FP32 normalization.
+    accum = torch.float64 if gpu.nvidia_arch(dev) is not None else torch.float32
+    rp, rc = (torch.zeros(nsh, device=dev, dtype=accum) for _ in range(2))
+    counts = herm.to(accum)
 
     def noise_terms(i, j):
         _, _, _, chi0, env, x, Pm = batch_terms(i, j)
@@ -865,11 +871,11 @@ def run_ctf_refine(project: Project, job, log=print) -> dict:
         return ((x - a * m_).abs() ** 2 * herm).sum(0), len(x)
 
     def add_noise(r):
-        rp.index_add_(0, shell, r[0])
-        rc.index_add_(0, shell, herm * r[1])
+        rp.index_add_(0, shell, r[0].to(accum))
+        rc.index_add_(0, shell, counts * r[1])
     op.batched(min(n, 2000), op.batch_rows(dev, op.row_bytes(b, F, on_sphere), s.batch), noise_terms, add_noise, log,
                " (noise spectrum)", tag="[ctf]")
-    w = (herm / (rp / rc.clamp_min(1)).clamp_min(1e-20)[shell])                 # (F,)
+    w = (herm / (rp.float() / rc.float().clamp_min(1)).clamp_min(1e-20)[shell])                 # (F,)
 
     coarse = torch.arange(-s.range_a, s.range_a + 0.5 * s.step_a, s.step_a, device=dev)
     fine_step = s.step_a / 10

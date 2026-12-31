@@ -2132,6 +2132,7 @@ def same_frame_count(project: Project, mc: Job, movies) -> tuple[np.ndarray, dic
 
 
 @logged
+@gpu.repeatable(strict=True)
 def run_polish(project: Project, job, log=print) -> dict:
     """Both passes run per movie on the job's devices (its gpus setting: gpu.job_devices; auto = one GPU), one worker
     thread each (multigpu.map_devices); the sums of the first pass are added and the particles of the second written by

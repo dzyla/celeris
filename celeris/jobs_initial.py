@@ -22,6 +22,7 @@ from . import validation as vl
 from .engine import release_cache
 from .maputil import read_mrc
 from .jobspec import params_of, settings_of
+from . import gpu
 from .project import Job, Project, class_table, logged
 from .jobs_sources import (
     _centres, _session, _write_results, class_check, class_outputs, class_summary, duplicate_distance,
@@ -378,6 +379,7 @@ def initial_model_job(project: Project, class2d, s: InitialModelSettings, label:
 
 
 @logged
+@gpu.repeatable(strict=True)
 def run_initial_model(project: Project, job, log=print) -> dict:
     """Ab initio (abinitio.run) from the Class2D job's classes and their particles; the 2D run is reloaded from that
     job's session (same particles, same settings), so nothing is classified again. With start "particles": from a

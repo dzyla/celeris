@@ -2892,6 +2892,7 @@ def _symmetry_fallback(run, init, A, t, sm, core_args, apix: float, sym: str, fr
 
 
 @logged
+@gpu.repeatable(strict=True)
 def run_refine3d(project: Project, job, log=print) -> dict:
     job = project.job(job)
     s0 = settings_of(job, Refine3DSettings)

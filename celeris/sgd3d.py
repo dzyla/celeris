@@ -472,7 +472,7 @@ def _noise_model(clf, idx: torch.Tensor, bs: int, g: torch.Generator) -> torch.T
     nsh = int(kr_i.max()) + 2
     cnt = torch.bincount(kr_i, minlength=nsh).float().clamp_min(1)
     xs = clf._fetch(idx[torch.randperm(len(idx), generator=g)[:1024]], dev, bs)
-    return (torch.bincount(kr_i, weights=(xs.abs() ** 2).mean(0).reshape(-1), minlength=nsh) / cnt).clamp_min(1e-12)
+    return (gpu.weighted_bins(kr_i, weights=(xs.abs() ** 2).mean(0).reshape(-1), minlength=nsh) / cnt).clamp_min(1e-12)
 
 
 def _fits_well(clf, j: torch.Tensor, ll: torch.Tensor, res: float, b: int, sigma2: torch.Tensor, drop: float) -> torch.Tensor:
@@ -511,7 +511,7 @@ class ViewPrior:
         c = torch.zeros(len(self.bins), device=self.bins.device)
         for S in self.ops:                                                    # every symmetry copy of the view
             lab = (d @ S.float() @ self.bins.T).argmax(1)
-            c += torch.bincount(lab, weights=ww, minlength=len(self.bins))
+            c += gpu.weighted_bins(lab, weights=ww, minlength=len(self.bins))
         return c / c.sum().clamp_min(1e-12)
 
     def update(self, A: torch.Tensor, w: torch.Tensor):
@@ -1490,7 +1490,7 @@ def view_averages(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_vi
             num = num + F.grid_sample(up[:, None], rot_grid(-ang[i:i + 256], b, 2 * b), align_corners=False).sum(0)[0]
             den = den + (ctf * ctf).sum(0)
         sh = torch.round(kr).long().reshape(-1)
-        rad = torch.bincount(sh, weights=den.reshape(-1)) / torch.bincount(sh).clamp_min(1)
+        rad = gpu.weighted_bins(sh, weights=den.reshape(-1)) / torch.bincount(sh).clamp_min(1)
         ft = torch.fft.rfft2(num, norm="forward") / (rad[sh].reshape(kr.shape) + 0.05 * rad.mean())
         imgs.append(torch.fft.irfft2(ft, s=(b, b), norm="forward").cpu())
         poses.append(pose.cpu())

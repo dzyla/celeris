@@ -2722,8 +2722,8 @@ def own_regulariser(vol: Volume, frac: float = 0.05, fsc: torch.Tensor | None = 
         z1 = min(G, z0 + sz)
         sh = _shells_at(G, vol.pad, vol.dev, z0, z1, half=True).reshape(-1).long()
         wv = wx.repeat((z1 - z0) * G)
-        s_num += torch.bincount(sh, weights=den[z0:z1].reshape(-1) * wv, minlength=n).to(s_num.dtype)
-        s_cnt += torch.bincount(sh, weights=wv, minlength=n).to(s_num.dtype)
+        s_num += gpu.weighted_bins(sh, weights=den[z0:z1].reshape(-1) * wv, minlength=n).to(s_num.dtype)
+        s_cnt += gpu.weighted_bins(sh, weights=wv, minlength=n).to(s_num.dtype)
         gpu.finish_mps_batch(vol.dev)
     m = (s_num / s_cnt.clamp_min(1)).float()
     lam = frac * m
@@ -2754,8 +2754,8 @@ def shell_scaled_solve(vol: Volume):
         z1 = min(G, z0 + sz)
         sh = _shells_at(G, vol.pad, vol.dev, z0, z1, half=True).reshape(-1).long()
         wv = wx.repeat((z1 - z0) * G)
-        s_num += torch.bincount(sh, weights=den[z0:z1].reshape(-1) * wv, minlength=n).to(s_num.dtype)
-        s_cnt += torch.bincount(sh, weights=wv, minlength=n).to(s_num.dtype)
+        s_num += gpu.weighted_bins(sh, weights=den[z0:z1].reshape(-1) * wv, minlength=n).to(s_num.dtype)
+        s_cnt += gpu.weighted_bins(sh, weights=wv, minlength=n).to(s_num.dtype)
         gpu.finish_mps_batch(vol.dev)
     m = (s_num / s_cnt.clamp_min(1)).float()
     for z0 in range(0, G, sz):
@@ -3002,7 +3002,7 @@ def classes_to_volume(cls_ft: torch.Tensor, pops: torch.Tensor, box_a: float, di
         zk = top_m[:, :, 0].argmax(0)                         # (K,)
         cc_k = top_m[zk, kk_all, 0]
         score = float((cc_k * w_cls).sum() / w_cls.sum())
-        sizes = torch.bincount(zk, weights=w_cls * float(pops.max()), minlength=M).round().long().tolist()
+        sizes = gpu.weighted_bins(zk, weights=w_cls * float(pops.max()), minlength=M).round().long().tolist()
         log(f"[3d] start {start + 1}/{n_starts}: class agreement {score:.3f}"
             + (f", particles per model {sizes}" if M > 1 else "") + f" ({since(t0):.1f}s)")
         if M > 1 and min(sizes) == 0:
@@ -3962,10 +3962,16 @@ def global_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs
     cur_ll = torch.zeros(n, device=dev)
     A, t = A.to(dev), t.to(dev)
     Fb = int(band.sum())
-    free = _free(dev, release=not cache_free)
-    # particles per chunk: the band spectra, and before them full half-plane grids (spectra, shift phases, CTF and
-    # their products: ~40 B per point); sized from the band alone, one of our data sets (198k particles, box 108) asked for 4.4 GB more
-    # than a 24 GB card had
+    if torch.are_deterministic_algorithms_enabled() and torch.device(dev).type == "cuda":
+        # GEMM shapes affect rounding. Size the search from the configured device budget,
+        # independent of how much memory another job is using during this iteration.
+        from .engine import gpu_share, planned_free
+        total = gpu.total_memory(dev)
+        share = gpu_share(total)
+        budget = min(planned_free(total), total if share is None else share)
+        free = min(8_000_000_000, budget // 4)
+    else:
+        free = _free(dev, release=not cache_free)
     npc = int(max(256, min(n, 0.1 * free / (Fb * 12 + b * (b // 2 + 1) * 40))))
     npc = max(64, npc // S) if S > 1 else npc       # each offset's spectra and scores
     # ... but never more than the offsets' stacked spectra and their real / imaginary copies fit in a quarter of the free
@@ -4659,7 +4665,7 @@ def particle_sgd(clf, idx: torch.Tensor, t: torch.Tensor, init: Volume, sym: str
             # each particle inserted at its topk orientations weighted by their posterior probability
             if sigma2 is None:
                 xs_ = clf._fetch(j[:1024], dev, bs)
-                sigma2 = torch.bincount(sh_i, weights=(xs_.abs() ** 2).mean(0).reshape(-1), minlength=nsh)
+                sigma2 = gpu.weighted_bins(sh_i, weights=(xs_.abs() ** 2).mean(0).reshape(-1), minlength=nsh)
                 sigma2 = (sigma2 / cnt_i).clamp_min(1e-12)
                 del xs_
             Ab, llb, _ = global_search(clf, j, torch.eye(3).expand(len(j), 3, 3), t[sel.to(dev)], [V, V],
@@ -5138,7 +5144,7 @@ GLOBAL_KEEP_HC = 8192    # ... orientations per GEMM of that path
 GLOBAL_KEEP_BLOCKS = os.environ.get("CELERIS_GLOBAL_KEEP_BLOCKS", "1") != "0"
                          # global_search: a grid whose kept projections do not fit kept in blocks of orientations
                          # (0: projected again for every chunk of particles, as before)
-RESCUE_TF32 = os.environ.get("CELERIS_RESCUE_TF32", "1") != "0"
+RESCUE_TF32 = os.environ.get("CELERIS_RESCUE_TF32", "0") != "0"
 REDUCE_BLOCK_BYTES = 1e9   # score_poses_multi(reduce=...): host bytes of one block's scores and shifts at most
 RESCUE_HOOK = None        # f(dict(it, w, take, current, found)) at each rescue (checks: the decisions of two codes)
                          # refine_particles: the rescue's search (rescue_topk > 1) with its cross-term GEMM on TF32 tensor
