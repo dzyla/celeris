@@ -1794,7 +1794,7 @@ def _frame_kernels(dev: torch.device | str) -> bool:
 
 def _good_pixels(hot):
     # Store one cumulative defect count per tile instead of an index per good pixel.
-    if hot.is_cuda and hot.is_contiguous() and 2**20 <= hot.numel() < 2**31 and _frame_kernels(hot.device):
+    if gpu.uses_cuda(hot.device) and hot.is_contiguous() and 2**20 <= hot.numel() < 2**31 and _frame_kernels(hot.device):
         block = _PixelTiles.block
         full, tail = divmod(hot.numel(), block)
         flat = hot.view(-1)

@@ -623,7 +623,7 @@ def _reported_half_correlation(h1: np.ndarray, h2: np.ndarray, apix: float, dev:
     """Only the job's three-decimal summary uses the spectral shortcut."""
     center = tuple(slice(int(.15 * n), n - int(.15 * n)) for n in h1.shape)
     a, b = h1[center], h2[center]
-    if (str(dev).split(":")[0] == "cuda" and not gpu.is_rocm() and a.size >= 1 << 20
+    if (gpu.uses_cuda(dev) and not gpu.is_rocm() and a.size >= 1 << 20
             and a.size * 64 <= gpu_free(dev)):
         try:
             score = _spectral_half_correlation(a, b, apix, dev)

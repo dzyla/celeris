@@ -244,7 +244,8 @@ def _widen_tilt(src: torch.Tensor, dev: torch.device) -> torch.Tensor:
     """Upload native FP16 pixels once and expand them into their FP32 buffer."""
     import torch
 
-    if dev.type != "cuda" or src.numel() <= 128 * 1024:
+    from . import gpu
+    if not gpu.uses_cuda(dev) or src.numel() <= 128 * 1024:
         return src.to(dev).float()
     image = torch.empty(src.shape, device=dev, dtype=torch.float32)
     dst = image.view(-1)

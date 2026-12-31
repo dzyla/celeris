@@ -297,7 +297,7 @@ def directional_fsc_3d(half1, half2, apix: float, mask=None, n_cones: int = 300,
     # Keep one flat list in the same row-major order for all half spectra.
     flat = torch.nonzero(((rr > 0.5) & (rr < nsh - 0.5)).flatten()).flatten()
 
-    if dev.type == "cuda" and rr.numel() < 2 ** 31:
+    if gpu.uses_cuda(dev) and rr.numel() < 2 ** 31:
         flat = flat.int()
 
     def selected(a: torch.Tensor) -> torch.Tensor:

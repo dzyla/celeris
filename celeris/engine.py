@@ -579,7 +579,7 @@ def half_to_full_centered(h: torch.Tensor, b: int, *, indices=None) -> torch.Ten
         indices = _centered_half_indices(b, h.device)
     if indices is not None:
         flat = h.flatten(-2)
-        if h.is_cuda:
+        if gpu.uses_cuda(h.device):
             return flat.index_select(-1, indices.flatten()).unflatten(-1, (b, b))
         return flat[..., indices]
     full = h.new_empty(h.shape[:-2] + (b, b))
@@ -1806,7 +1806,7 @@ ALIGN_CIRCLE = 1.5  # Classifier2D._fetch_align: the alignment circle's radius /
 def _class_top_poses(ll: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     """Top 256 scores and winning pose per particle, in (rotation, y, x) order."""
     ty, m, n, tx = ll.shape
-    if (ll.is_cuda and ll.is_contiguous() and ll.numel() >= 2**24 and ty * m * tx >= 50_000
+    if (gpu.uses_cuda(ll.device) and ll.is_contiguous() and ll.numel() >= 2**24 and ty * m * tx >= 50_000
             and not ll.requires_grad and not torch.are_deterministic_algorithms_enabled()):
         # The best 256 group maxima already supply 256 scores at least as
         # large as every omitted score. Only these groups need transposing.
@@ -1832,7 +1832,7 @@ def _class_rows(y: torch.Tensor, phase: torch.Tensor, dtype: torch.dtype) -> tup
     """Pack y * conj(phase) as [real, imag] and [-imag, real] for the M-step."""
     n, b, f = y.shape
     t = phase.size(1)
-    if (y.is_cuda and 2**18 <= y.numel() * t < 2**30 and dtype in (torch.float16, torch.float32)
+    if (gpu.uses_cuda(y.device) and 2**18 <= y.numel() * t < 2**30 and dtype in (torch.float16, torch.float32)
             and y.dtype == phase.dtype == torch.complex64 and y.device == phase.device
             and all(x.is_contiguous() and not (x.requires_grad or x.is_conj() or x.is_neg()) for x in (y, phase))
             and not torch.are_deterministic_algorithms_enabled() and gpu.sm80_or_newer(y.device)):

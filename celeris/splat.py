@@ -1804,7 +1804,7 @@ def _complex_order(device: torch.device | str) -> bool:
 def complex_power(x: torch.Tensor) -> torch.Tensor:
     """Squared magnitude with separately rounded products, as in view_as_real(x).square().sum(-1)."""
     n = x.numel()
-    if (x.is_cuda and x.dtype == torch.complex64 and 2**23 <= n < 2**30 and x.is_contiguous()
+    if (gpu.uses_cuda(x.device) and x.dtype == torch.complex64 and 2**23 <= n < 2**30 and x.is_contiguous()
             and not (x.requires_grad or x.is_conj() or x.is_neg()) and gpu.sm80_or_newer(x.device) and enabled(x)):
         with gpu.optional_kernel("complex power"):
             out = torch.empty(x.shape, dtype=torch.float32, device=x.device)
@@ -1819,7 +1819,7 @@ def score_inputs(
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Build the particle side of the local score without materializing weighted CTFs or conjugates."""
     n = x.numel()
-    if (x.is_cuda and 2**23 <= n < 2**30 and x.ndim == 2 and x.shape == phase.shape == ctf.shape
+    if (gpu.uses_cuda(x.device) and 2**23 <= n < 2**30 and x.ndim == 2 and x.shape == phase.shape == ctf.shape
             and inv.shape in (x.shape, x.shape[1:]) and x.dtype == phase.dtype == torch.complex64
             and ctf.dtype == inv.dtype == torch.float32 and gpu.sm80_or_newer(x.device)
             and _raw_inputs(x, phase, ctf, inv) and enabled(x, score=True)):
@@ -2044,7 +2044,7 @@ def _class_sum_matches(device: torch.device | str, t: int) -> bool:
 
 def _class_exp_enabled(ll: torch.Tensor, lse: torch.Tensor) -> bool:
     size = ll.numel()
-    return (ll.is_cuda and 2**22 <= size < 2**31 and ll.dtype == lse.dtype == torch.float32
+    return (gpu.uses_cuda(ll.device) and 2**22 <= size < 2**31 and ll.dtype == lse.dtype == torch.float32
             and lse.shape == (ll.size(2),) and ll.device == lse.device and ll.is_contiguous() and lse.is_contiguous()
             and not (ll.requires_grad or lse.requires_grad or ll.is_neg() or lse.is_neg())
             and not torch.are_deterministic_algorithms_enabled() and gpu.sm80_or_newer(ll.device) and enabled(ll))

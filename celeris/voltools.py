@@ -180,7 +180,7 @@ def _centered_fft(v: torch.Tensor) -> torch.Tensor:
     n = len(v)
     # Eight copies cost more than the native shifts on small CUDA grids.
     pack_cpu = v.device.type == "cpu" and n >= 128
-    if ((pack_cpu or (v.is_cuda and n >= 256)) and v.shape == (n,) * 3
+    if ((pack_cpu or (gpu.uses_cuda(v.device) and n >= 256)) and v.shape == (n,) * 3
             and v.dtype == torch.float32 and not v.requires_grad):
         x = v.new_empty(v.shape, dtype=torch.complex64 if pack_cpu else v.dtype)
         for dst, src in _shift_blocks(n):

@@ -49,6 +49,7 @@ import math
 
 import numpy as np
 import torch
+from . import gpu
 
 MAX_GRID = 3            # TomoPolish's own fits: square grids 1 .. MAX_GRID (its held-out ladder)
 MAX_NODES = 8           # any stored grid: at most this many nodes per axis
@@ -514,7 +515,7 @@ class _ShiftCorrelation(torch.autograd.Function):
 
     @staticmethod
     def backward(ctx: torch.autograd.function.FunctionCtx, grad: torch.Tensor) -> tuple:
-        from . import gpu, splat
+        from . import splat
         g, d, kx, ky = ctx.saved_tensors
         higher = torch.is_grad_enabled()
         if not higher and not grad.is_neg():
@@ -556,16 +557,15 @@ class TiltTerms:
                 Gq = self.Gq if sel is None else self.Gq[sel]
             a = self.c_s2 * dz
             G = G * torch.cos(a)[None] + Gq * torch.sin(a)[None]
-        if (G.is_cuda and 2**16 <= G.numel() < 2**30 and G.ndim == 2 and d.shape == (len(G), 2)
+        if (gpu.uses_cuda(G.device) and 2**16 <= G.numel() < 2**30 and G.ndim == 2 and d.shape == (len(G), 2)
                 and d.dtype == torch.float32 and d.is_contiguous() and not d.is_neg() and d.device == G.device
                 and self._can_fuse(G)):
-            from . import gpu
             with gpu.optional_kernel("tilt correlation"):
                 return _ShiftCorrelation.apply(G, d, self.kx, self.ky)
         return _cross(G, d, self.kx, self.ky)
 
     def _can_fuse(self, g: torch.Tensor) -> bool:
-        from . import gpu, splat
+        from . import splat
         return (g.dtype == torch.complex64 and not g.is_conj() and self.kx.shape == self.ky.shape == (g.size(-1),)
                 and self.kx.dtype == self.ky.dtype == torch.float32
                 and all(t.device == g.device and t.is_contiguous() and not t.requires_grad and not t.is_neg()
@@ -591,9 +591,9 @@ class TiltTerms:
         Gs = (self.G if sel is None else self.G[torch.as_tensor(np.flatnonzero(sel), device=dev)]).sum(0)
         best, arg = -np.inf, (0.0, 0.0)
         gx = torch.as_tensor(g, dtype=torch.float32, device=dev)
-        if (Gs.is_cuda and 2 <= len(g) <= 513 and Gs.ndim == 1 and 0 < len(g) * Gs.numel() < 2**27
+        if (gpu.uses_cuda(Gs.device) and 2 <= len(g) <= 513 and Gs.ndim == 1 and 0 < len(g) * Gs.numel() < 2**27
                 and self._can_fuse(Gs)):
-            from . import gpu, splat
+            from . import splat
             with gpu.optional_kernel("tilt peak"):
                 # Three rows reuse the same spectrum with at most three real
                 # panels live. Transfer the small score grid just once.

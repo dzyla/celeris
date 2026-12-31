@@ -387,7 +387,7 @@ def _shifted_spectra(
     if phases is not None:
         return q[:, :, None] * phases, phases
     # Small grids cost less to keep than to regenerate for the winning model.
-    if (q.is_cuda and q.dtype == torch.complex64 and not q.is_conj() and d.ndim == 3
+    if (gpu.uses_cuda(q.device) and q.dtype == torch.complex64 and not q.is_conj() and d.ndim == 3
             and d.shape[:2] == (len(q), 2) and fx.shape == fy.shape == (q.size(1),)
             and 2**20 <= q.numel() * d.size(2) < 2**30 and all(t.dtype == torch.float32 for t in (d, fx, fy))
             and all(t.device == q.device and t.is_contiguous() and not t.is_neg() and not t.requires_grad

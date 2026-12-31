@@ -264,7 +264,7 @@ def feature_holdout(images, apix_img: float, A: np.ndarray, shifts: np.ndarray, 
     ut = torch.as_tensor(u, dtype=torch.float32, device=dev)
 
     fused = False
-    if (os.environ.get("CELERIS_TOMO_HOLDOUT", "1") == "1" and ut.is_cuda
+    if (os.environ.get("CELERIS_TOMO_HOLDOUT", "1") == "1" and gpu.uses_cuda(ut.device)
             and not torch.are_deterministic_algorithms_enabled()):
         if gpu.sm80_or_newer(ut.device) and splat.enabled(ut):
             with gpu.optional_kernel("tilt holdout probe"):
@@ -429,7 +429,7 @@ def _axial_warp(
     """Apply a 2 × 2 displacement grid on the device, or evaluate a general spline on CPU."""
     from .tomo_warp import evaluate, grid_dims
 
-    if (xy.is_cuda and xy.dtype == torch.float32 and grid_dims(field[0]) == (2, 2)
+    if (gpu.uses_cuda(xy.device) and xy.dtype == torch.float32 and grid_dims(field[0]) == (2, 2)
             and np.result_type(np.float32, apix_img) == np.float32 and not torch.are_deterministic_algorithms_enabled()):
         if not gpu.is_rocm() and splat.enabled(xy):
             with gpu.optional_kernel("axial displacement", fallback_on_oom=True):

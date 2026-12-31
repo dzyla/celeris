@@ -2002,7 +2002,7 @@ def _add_density(
     h: float,
 ) -> bool:
     """Use a shared offset table for ordinary radii. Large outliers use the grouped path."""
-    if (not vol.is_cuda or vol.dtype != torch.float32 or n**3 >= 2**31
+    if (not gpu.uses_cuda(vol.device) or vol.dtype != torch.float32 or n**3 >= 2**31
             or torch.are_deterministic_algorithms_enabled() or not splat.enabled(vol, scatter=True)):
         return False
     if h > 12:
@@ -2046,7 +2046,7 @@ def prepare_model_map(
     # voxels, so one atom at B 500 does not widen every other atom's cube (20k atoms at B 30 + one at 500 on the CPU:
     # 4.2 s with one radius for all, 0.4 s grouped)
     hs = torch.ceil(torch.sqrt(math.log(1e3) / K.min(1).values) / apix).long().clamp_(min=1)
-    h = int(hs.max()) if len(hs) and hs.is_cuda else 0
+    h = int(hs.max()) if len(hs) and gpu.uses_cuda(hs.device) else 0
     count = len(m)
 
     def density(
@@ -2166,7 +2166,7 @@ def model_mask(m: Model, n: int, apix: float, origin_a=(0.0, 0.0, 0.0), radius_a
 def _cubic(vol: torch.Tensor, p: torch.Tensor) -> torch.Tensor:
     """vol (n^3, z y x) at voxel coordinates p (..., 3: x, y, z) by separable Catmull-Rom tricubic interpolation
     (4^3 neighbours; 0 outside the box, as grid_sample's zeros)."""
-    if vol.is_cuda and not torch.are_deterministic_algorithms_enabled():
+    if gpu.uses_cuda(vol.device) and not torch.are_deterministic_algorithms_enabled():
         with gpu.optional_kernel("cubic interpolation"):
             samples = splat.cubic_samples(vol, p)
             if samples is not None:

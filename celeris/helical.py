@@ -434,7 +434,7 @@ def _screw_operator(
                     pack = True
                 if not pack:
                     sub = sub.mul(1.0 / Lp).contiguous()
-            elif sub.is_cuda:
+            elif gpu.uses_cuda(sub.device):
                 sub = sub.contiguous()
             for g in cached[j] if cached is not None else grids(j * nb):
                 rot = F.grid_sample(sub, g, mode="bicubic", padding_mode="zeros", align_corners=False)

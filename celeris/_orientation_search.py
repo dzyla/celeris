@@ -22,7 +22,7 @@ def _scan_rows(x: torch.Tensor, phases: torch.Tensor | None) -> torch.Tensor:
     if phases is not None:
         if (x.dtype == phases.dtype == torch.complex64 and x.is_contiguous() and phases.is_contiguous()
                 and not (x.requires_grad or phases.requires_grad or x.is_conj() or phases.is_conj())
-                and x.is_cuda and not gpu.is_rocm() and splat.enabled(x)):
+                and gpu.uses_cuda(x.device) and not gpu.is_rocm() and splat.enabled(x)):
             with gpu.optional_kernel("global shift packing", fallback_on_oom=True):
                 rows = splat.shift_pack(x, phases)
                 if rows is not None:
