@@ -664,7 +664,7 @@ def _window_spectrum(H: torch.Tensor, win: dict, x: torch.Tensor | None = None) 
     width = win["R"] * win["C"]
     if x is not None:
         m, rotations, freqs = H.shape
-        if (H.is_cuda and H.is_contiguous() and H.dtype == x.dtype == torch.complex64
+        if (gpu.uses_cuda(H.device) and H.is_contiguous() and H.dtype == x.dtype == torch.complex64
                 and x.device == H.device and x.shape == (m, freqs)
                 and 2**18 <= H.numel() and max(H.numel(), m * rotations * width) < 2**30
                 and not any(t.requires_grad or t.is_neg() or t.is_conj() for t in (H, x))
@@ -703,7 +703,7 @@ def _sample_origins(f: torch.Tensor, u0: torch.Tensor, fr: torch.Tensor, bp: int
     if win is not None:
         nw, n_lo = win["nw"], win["n_lo"]
         # _shift_window includes the upper corner of every bilinear cell.
-        if (f.is_cuda and f.is_contiguous() and f.dtype == fr.dtype == torch.float32
+        if (gpu.uses_cuda(f.device) and f.is_contiguous() and f.dtype == fr.dtype == torch.float32
                 and not (f.requires_grad or fr.requires_grad or f.is_neg() or fr.is_neg())
                 and 2**18 <= math.prod(shape) < 2**31 and max(f.numel(), fr.numel()) < 2**31
                 and not torch.are_deterministic_algorithms_enabled() and gpu.sm80_or_newer(f.device) and splat.enabled(f)):
