@@ -311,7 +311,9 @@ def test_ice_thickness_estimators():
     for h in (0.0, 0.08):                                             # ring power 8 % over the shot noise
         amp = torch.sqrt(1 + h * torch.exp(-0.5 * ((k - 1 / 3.7) / 0.006) ** 2))
         img = torch.fft.irfft2(torch.fft.rfft2(noise - lam) * amp, s=(b, b)) + lam
-        out[h] = pp.ice_ring(pp.power_spectrum(img, apix, 512), apix)
+        power = pp.power_spectrum(img, apix, 512)
+        out[h] = pp.ice_ring(power, apix)
+        assert out[h] == pp.ice_ring(power.cpu(), apix)
     assert abs(out[0.0]) < 0.5, out
     expect = 100 * 0.08 * float(np.mean([math.exp(-0.5 * ((1 / d - 1 / 3.7) / 0.006) ** 2)
                                          for d in np.linspace(3.5, 3.9, 400)]))     # band mean of the bump

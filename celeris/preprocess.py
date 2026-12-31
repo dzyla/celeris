@@ -2275,11 +2275,14 @@ def ice_ring(power: torch.Tensor, apix: float) -> float | None:
     # radial means in thin shells (one Fourier pixel), so the fit weights k, not pixel counts
     sh = (k * t * apix).round().long()
     m = lo | hi | ring
-    n = torch.zeros(t, device=p.device).index_add_(0, sh[m], torch.ones_like(p[m]))
-    s = torch.zeros(t, device=p.device).index_add_(0, sh[m], p[m])
-    kk = torch.arange(t, device=p.device, dtype=torch.float32) / (t * apix)
+    # This small profile is fitted on the host. Accumulate in pixel order there
+    # so CUDA atomics cannot move a micrograph across an ice rejection threshold.
+    bins, values = sh[m].cpu(), p[m].cpu()
+    n = torch.bincount(bins, minlength=t)
+    s = values.new_zeros(t).index_add_(0, bins, values)
     ok = n > 0
-    prof, kk = (s[ok] / n[ok]).cpu().double().numpy(), kk[ok].cpu().double().numpy()
+    prof = (s[ok] / n[ok]).double().numpy()
+    kk = (torch.arange(t, dtype=torch.float32)[ok] / (t * apix)).double().numpy()
     if not np.all(prof > 0):
         return None
     fl, fh = (kk >= 1 / a0) & (kk <= 1 / a1), (kk >= 1 / b0) & (kk <= min(1 / b1, kmax))
