@@ -2137,6 +2137,7 @@ class Classifier2D:
         from . import bgthreads                      # (also its OS thread's teardown waited for at exit, after it
         bgthreads.watch(self._loader, self._load_stop.set)   # left _LOADING: bgthreads.wait_gone)
         self._loader.start()
+        self._load_before_use()
 
     def _load_state(self):
         self.flip = False
@@ -2220,6 +2221,7 @@ class Classifier2D:
         from . import bgthreads                      # (also its OS thread's teardown waited for at exit, after it
         bgthreads.watch(self._loader, self._load_stop.set)   # left _LOADING: bgthreads.wait_gone)
         self._loader.start()
+        self._load_before_use()
 
     def stop_loading(self, timeout: float | None = None):
         """Stop the background loader (the particles read so far stay usable) and wait up to `timeout` s for it to
@@ -2465,6 +2467,13 @@ class Classifier2D:
         if self._load_err is not None:
             return self._load_failure()
         return RuntimeError("particle loader stopped early")
+
+    def _load_before_use(self):
+        """A device two threads may not share (gpu.shared_by_threads: MPS): every particle loaded before the
+        constructor returns, so no GPU work of the caller runs beside the loader's."""
+        if not all(gpu.shared_by_threads(d) for d in self.devs):
+            self.log("[load] On this GPU the particles are loaded before the work starts.")
+            self._wait_loaded(self.N)
 
     def _wait_loaded(self, n: int):
         """Block until at least n particles are available (n >= N waits for everything)."""

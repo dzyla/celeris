@@ -1752,6 +1752,16 @@ def driver_stream_address(dev: torch.device | str) -> int:
     return current_stream(dev).cuda_stream
 
 
+def shared_by_threads(dev) -> bool:
+    """Whether two threads of this process may run work on dev at the same time (the particle loader beside the
+    classification). Not on MPS: a Class2D of 1,000,000 synthetic particles (box 48, K 80, M4 Pro 24 GB, torch 2.15)
+    aborted in the loading window in 5 of 9 runs (an MPSGraph over-released, or a segmentation fault); the threads at
+    the abort: the loader in its rfft2, the classification in torch.mps.empty_cache (_batch_budget). With the
+    particles loaded first (engine._load_before_use) 0 of 6. Work on MPS runs one thread at a time, as denmod's two
+    halves do. True on the CPU and the other backends."""
+    return not (is_gpu(dev) and kind() == "mps")
+
+
 def current_stream(dev):
     """dev's current stream (None on the CPU or a backend without one). None on MPS too, as stream(): its
     current_stream() takes no device, and without side streams there is nothing to order against it."""
