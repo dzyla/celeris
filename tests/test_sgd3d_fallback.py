@@ -319,3 +319,17 @@ def test_duplicates_leave_before_the_held_out_draw(monkeypatch, tmp_path):
     sgd3d.run_particles(clf, str(tmp_path), ab.AbinitioParams(sym="C1"), rs, dedup=dedup, log=lambda *a: None)
     assert len(seen["sgd"]) == 200 and (seen["sgd"] % 2 == 0).all()
     assert (np.asarray(seen["placed"]) % 2 == 0).all()
+
+
+def test_heldout_fit_respects_shift_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    rs = sgd3d.RandomStart(res_end=10.0, shift_a=48.0, max_shifts=12)
+    monkeypatch.setattr(sgd3d, "_noise_model", lambda *args: None)
+    seen = []
+
+    def search(*args: object, shifts: torch.Tensor, **kwargs: object) -> tuple[None, torch.Tensor, None, None]:
+        seen.append(shifts)
+        return None, torch.zeros(2), None, None
+
+    monkeypatch.setattr(ab, "global_search", search)
+    sgd3d._heldout_fit(_clf(), torch.arange(2), SimpleNamespace(b=112), rs)
+    assert torch.equal(seen[0], sgd3d.shift_grid(48.0, 13.0 / 2.2, 12))

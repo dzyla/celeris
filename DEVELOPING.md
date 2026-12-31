@@ -53,6 +53,41 @@ reproducible from `training/<network>/` (code, data manifest, split and a `run.s
 synthetic data. A retrained network updates its folder, `docs/training.md` and section 4a of
 `celeris/licenses/NOTICE` together.
 
+## Comparing compute paths
+
+Use identical input particles, half assignments, seeds and hardware for paired
+measurements. Leave the following experimental switches unset for the reference run.
+Set environment variables before starting Python.
+
+| Set to opt in | Effect |
+| --- | --- |
+| `CELERIS_CTF_PLANE=1` | Fuse CTF evaluation. Device trigonometry can round differently from PyTorch. |
+| `CELERIS_RESCUE_TF32=1` | Allow TF32 during rescue search. The default changed to FP32 to preserve scores near ties. |
+| `CELERIS_GLUON_SHELLS=1` | Use FP64 atomic shell sums where supported. Their order differs from PyTorch. Ordered jobs skip this path. |
+| `CELERIS_HALF_TURN=rescore` | Recheck shortlisted orientations in FP32. Discarded candidates can change the result. |
+| `CELERIS_REUSE_TAIL=1` | Reuse final panel products when the matrix layout permits it. |
+| `CELERIS_SHIFT_CHUNKS=1` | Process eligible shift panels in chunks. |
+| `CELERIS_PARALLEL_STARTS=1` | Distribute eligible independent initial models across GPUs. |
+| `CELERIS_MOTION_PAGES=1` | Retain bounded TIFF pages for a later polishing pass. |
+| `CELERIS_VERIFIED_TIFF=path` | Use the named verification manifest to enable optional nvCOMP decoding in polishing. |
+
+Initial modelling, 3D refinement, CTF fitting and polishing request ordered
+reductions by default. `CELERIS_REPEATABLE=0` opts out. Setting it to 1 also
+requests repeatable model refinement. Held-out scoring uses the same
+`RandomStart.max_shifts` grid spacing limit as placement.
+
+For troubleshooting, set an individual switch to 0 to disable the corresponding
+fast path. `CELERIS_LOAD_FFT_TILES` controls tiled loading, `CELERIS_CLASS_SHIFT`
+and `CELERIS_CLASS_COMPACT` control Class2D scoring, `CELERIS_DIRECT_PANEL`
+controls orientation panels and `CELERIS_SOLVE_ROWS` controls row-based volume
+solves. `CELERIS_PHASE_REPLAY` controls optional device noise replay, which
+requires the native checkpoint helper and the `phase-replay` extra. Every
+supported device must reproduce the CPU draws before use.
+
+For polishing, `CELERIS_POLISH_FUSED`, `CELERIS_POLISH_GRAPH` and
+`CELERIS_POLISH_PAGES` control fused kernels, graph capture and page retention.
+`CELERIS_POLISH_READERS` sets the reader cap with a minimum of two.
+
 ## Architecture
 
 1. **Input readers** (`sources.py`, `star.py`): RELION `.star`, cryoSPARC `.cs` / `.csg` and `.mrc` / `.mrcs` stacks
