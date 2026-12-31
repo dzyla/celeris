@@ -2049,19 +2049,23 @@ class Classifier2D:
             return self._load_packed(source, bits, free, reserve, limit)
         if c64 < 0.35 * free and c64 <= limit:
             self.half, where = False, self.dev
+        elif ordered_batch_budget(self.dev) is not None:
+            # Memory pressure may move spectra off device, never round them to fp16.
+            self.half, where = False, torch.device("cpu")
         elif c64 / 2 < 0.6 * free and c64 / 2 <= limit:
             self.half, where = True, self.dev
         else:
             self.half, where = True, torch.device("cpu")
         self.store_scale = float(B)  # forward-FFT coefficients ~ 1/B for unit-variance images: keeps fp16 O(1)
+        nb = c64 // 2 if self.half else c64
         shape = (self.N, bm, bh, 2) if self.half else (self.N, bm, bh)
         self._spill = None
         own_b = max(float(self.p.host_reserve_b or 0.0), HOST_OWN_2D_B)
         place, held = "gpu", 0.0
         if where.type == "cpu":
             pin = gpu.is_gpu(self.dev)
-            place = square_store_place(c64 / 2, 0.6 * _host_available(), pin)
-            held = pinned_bytes(c64 / 2) if place == "pinned" else c64 / 2 if place == "pageable" else 0.0
+            place = square_store_place(nb, 0.6 * _host_available(), pin)
+            held = pinned_bytes(nb) if place == "pinned" else nb if place == "pageable" else 0.0
         _reserve_host(self, held + self.N * own_b, f"{self.N:,} particles' square store ({place})")
         if place == "disk":
             # too big for RAM as well: a disk-backed array (the OS keeps what fits in its page cache). Under a memory
@@ -2069,7 +2073,6 @@ class Classifier2D:
             # array's cache counted against the limit and stayed resident while the job's own memory was swapped)
             from .specstore import SquareFile, _drop_pages, spill_discard, spill_file, spill_map, spill_unlink
             drop = _drop_pages()
-            nb = 2 * int(np.prod(shape))
             fd = None
             from .fsinfo import on_network
             dirs = spill_dirs(self.p.spill_dir, self.log)
@@ -2081,7 +2084,7 @@ class Classifier2D:
                     tried.append(f"{d} (less than {nb / 1e9:.0f} GB free beyond its reserve)")
                     continue
                 try:
-                    fd, self._spill = spill_file(d, "celeris_", ".f16")
+                    fd, self._spill = spill_file(d, "celeris_", ".f16" if self.half else ".c64")
                 except OSError as e:
                     tried.append(f"{d} ({e.strerror or e})")
                     continue
@@ -2112,7 +2115,7 @@ class Classifier2D:
             else:
                 # "r+", not "w+": that truncates the file and gives the blocks reserved above back to the disk
                 try:
-                    arr = spill_map(self._spill, fd, dtype=np.float16, shape=shape)
+                    arr = spill_map(self._spill, fd, dtype=np.float16 if self.half else np.complex64, shape=shape)
                 finally:
                     spill_discard(self._spill, fd)  # space is freed when the array is (the mapping keeps the file alive)
                 self.data = torch.from_numpy(arr)
@@ -2125,9 +2128,9 @@ class Classifier2D:
                                                  f"in a disk-backed file in {os.path.dirname(self._spill)} (larger "
                                                  f"than RAM; slower passes)" if self._spill else "in pinned host RAM"
                                                  if place == "pinned" else "in host RAM (not pinned: its pinned block, "
-                                                 f"{pinned_bytes(c64 / 2) / 1e9:.1f} GB, does not fit)")
+                                                 f"{pinned_bytes(nb) / 1e9:.1f} GB, does not fit)")
         self.log(f"[load] streaming {self.N} particles, box {B} -> working box {bm} ({self.apix_max:.3f} A/px), "
-                 f"spectra {kind} ({c64 / (2e9 if self.half else 1e9):.1f} GB)")
+                 f"spectra {kind} ({nb / 1e9:.1f} GB)")
         self._loader = threading.Thread(target=self._load_worker, args=(source,), daemon=True)
         with _LOADING_LOCK:                          # registered before it runs: atexit sees it from the start
             _LOADING.add(self)

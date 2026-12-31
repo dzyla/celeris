@@ -270,7 +270,7 @@ class SpillWriteError(RuntimeError):
 
 
 class SquareFile:
-    """The square store (engine._load, store_bits 0: (N, b, b//2+1, 2) fp16) on disk under a memory limit, in place of
+    """The square store (engine._load, store_bits 0: complex64 or fp16 pairs) on disk under a memory limit, in place of
     its np.memmap: the file of a one-band _BandFile with drop - nothing mapped, every write fdatasync'ed and dropped
     from the page cache (_BandFile.write), reads by position into the result and dropped after (_gather). The mapped
     array's page cache counted against the limit and its mapped pages stayed resident while the job's own memory was
@@ -282,15 +282,16 @@ class SquareFile:
     ahead (engine._run_pass: a pass's next batch is read while the GPU works on this one) - with nothing cached every
     pass reads the disk. A write clears what was read ahead. A write error is kept: every later read raises it."""
     device = torch.device("cpu")
-    dtype = torch.float16
     write_error = None
     AHEAD = 2               # reads ahead kept at most (a pass's next batch, one per GPU worker): host memory bound
 
     def __init__(self, path: str, fd: int, shape):
         self.shape = torch.Size(shape)
         self.ndim = len(self.shape)
-        self.F = int(np.prod(self.shape[1:-1]))
-        self.file = _BandFile(path, fd, self.shape[0], [0, self.F], 0, np.float16, drop=True)
+        self.dtype = torch.complex64 if self.ndim == 3 else torch.float16
+        self.F = self.shape[1] * self.shape[2]
+        self.file = _BandFile(path, fd, self.shape[0], [0, self.F], 0,
+                              np.float32 if self.ndim == 3 else np.float16, drop=True)
         if hasattr(os, "posix_fadvise"):               # (reads go by position: no read-ahead into the page cache)
             try:
                 os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_RANDOM)
@@ -329,7 +330,7 @@ class SquareFile:
         return PackedSpectra._run(r), r.numpy()
 
     def _gather(self, key, h: int = 0) -> np.ndarray:
-        """The rows of key as (n, ky, b//2+1, 2) fp16: every ky (h 0), or ky 0 .. h - 1 and b - h .. b - 1 (an even
+        """The rows of key in the stored precision: every ky (h 0), or ky 0 .. h - 1 and b - h .. b - 1 (an even
         crop's rows, all kx; two ranges per row unless the ky between are at most SQUARE_GAP_BYTES). Positional reads
         straight into the result (os.preadv: the kernel copies, the GIL is free meanwhile; ranges at most
         SQUARE_GAP_BYTES apart joined, the bytes between into a scratch buffer), no read-ahead (POSIX_FADV_RANDOM),
@@ -346,10 +347,11 @@ class SquareFile:
             if len(u) == len(rows) and bool((u == rows).all()):
                 inv = None
         b, bh = self.shape[1], self.shape[2]
-        RB = self.F * 4                                   # bytes per row (fp16 re, im)
-        crop = 0 < h and 2 * h < b and (b - 2 * h) * bh * 4 > SQUARE_GAP_BYTES
-        segs = ((0, h * bh * 4), (RB - h * bh * 4, RB)) if crop else ((0, RB),)
-        out = np.empty((len(u), 2 * h if crop else b, bh, 2), np.float16)
+        es = self.file.es
+        RB = self.F * es
+        crop = 0 < h and 2 * h < b and (b - 2 * h) * bh * es > SQUARE_GAP_BYTES
+        segs = ((0, h * bh * es), (RB - h * bh * es, RB)) if crop else ((0, RB),)
+        out = np.empty((len(u), 2 * h if crop else b, bh, 2), self.file.dtype)
         if len(u):
             OB = out[0].nbytes
             mv = memoryview(out.reshape(-1).view(np.uint8))
@@ -391,7 +393,7 @@ class SquareFile:
             out = out[inv]
         if h and not crop and 2 * h < b:
             out = np.concatenate([out[:, :h], out[:, b - h:]], 1)
-        return out
+        return out.view(np.complex64)[..., 0] if self.ndim == 3 else out
 
     def _ahead_key(self, key, h: int):
         run, rows = self._rows(key)
@@ -424,7 +426,7 @@ class SquareFile:
         return self._gather(key, h)
 
     def crop(self, key, h: int) -> torch.Tensor:
-        """The rows of key cropped to box 2h (h < b / 2): ft_resize's even crop, (n, 2h, h + 1, 2) fp16 (the values of
+        """The rows of key cropped to box 2h (h < b / 2): ft_resize's even crop (the values of
         self[key] cropped, read without the ky between)."""
         if not 0 < 2 * h < self.shape[1]:
             raise ValueError(f"crop to {2 * h} of a {self.shape[1]} px store")
@@ -447,7 +449,9 @@ class SquareFile:
             rows = np.arange(run[0], run[1], dtype=np.int64)
         if not len(rows):
             return
-        v = torch.as_tensor(value).detach().to("cpu", torch.float16).expand(len(rows), *self.shape[1:])
+        v = torch.as_tensor(value).detach().to("cpu", self.dtype).expand(len(rows), *self.shape[1:])
+        if v.is_complex():
+            v = torch.view_as_real(v.resolve_conj())
         self._written()
         try:
             self.file.write(rows, v.reshape(len(rows), self.F, 2).numpy())

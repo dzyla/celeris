@@ -9,6 +9,7 @@ values inside the disc (fp16: to fp16 rounding; int8: the quantisation error far
 and band read, and the Classifier2D loader / _fetch / _fetch_align through it."""
 import math
 import os
+from pathlib import Path
 
 import mrcfile
 import numpy as np
@@ -675,14 +676,16 @@ def _square_file(tmp_path, shape):
     import tempfile
     from celeris.specstore import SquareFile
     fd, path = tempfile.mkstemp(prefix="celeris_", suffix=".f16", dir=str(tmp_path))
-    os.ftruncate(fd, 2 * int(np.prod(shape)))
+    os.ftruncate(fd, (8 if len(shape) == 3 else 2) * int(np.prod(shape)))
     sf = SquareFile(path, fd, shape)
     os.unlink(path)
     return sf
 
 
-def test_square_file_reads_and_writes_like_the_tensor(tmp_path, monkeypatch):
-    """specstore.SquareFile (the square store on disk under a memory limit, engine._load) indexed as the fp16 tensor it
+@pytest.mark.parametrize("dtype", [torch.float16, torch.complex64])
+def test_square_file_reads_and_writes_like_the_tensor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                               dtype: torch.dtype) -> None:
+    """specstore.SquareFile (the square store on disk under a memory limit, engine._load) indexed as the tensor it
     stands for: rows written in any order, read back by slice, int, row list (runs and scattered rows, repeats) and
     mask, the same values; a write error (fdatasync) is kept and raised by every later read."""
     from celeris import fsinfo, specstore
@@ -690,14 +693,14 @@ def test_square_file_reads_and_writes_like_the_tensor(tmp_path, monkeypatch):
         pytest.skip("no posix_fadvise")
     monkeypatch.setattr(fsinfo, "on_network", lambda p: False)
     n, b = 300, 32
-    shape = (n, b, b // 2 + 1, 2)
-    ref = torch.randn(shape, generator=torch.Generator().manual_seed(2)).half()
+    shape = (n, b, b // 2 + 1) + ((2,) if dtype == torch.float16 else ())
+    ref = torch.randn(shape, dtype=dtype, generator=torch.Generator().manual_seed(2))
     sf = _square_file(tmp_path, shape)
     assert sf.file.drop and not sf.file.mapped and sf.shape == ref.shape and len(sf) == n
     order = torch.randperm(n, generator=torch.Generator().manual_seed(5))
     for i in range(0, n, 70):
         sf[order[i:i + 70]] = ref[order[i:i + 70]]
-    sf[torch.arange(40, 60)] = ref[40:60].float()                  # (cast to fp16 as the tensor would)
+    sf[torch.arange(40, 60)] = ref[40:60].to(torch.complex128 if ref.is_complex() else torch.float32)
     assert torch.equal(sf[:], ref) and torch.equal(sf[10:200], ref[10:200]) and torch.equal(sf[7], ref[7])
     assert sf[5:5].shape == (0,) + ref.shape[1:]
     for idx in (torch.tensor([3, 299, 0, 150, 151, 152, 3]), torch.arange(0, n, 2), torch.arange(0, n, 37),
@@ -728,7 +731,7 @@ def test_square_file_reads_and_writes_like_the_tensor(tmp_path, monkeypatch):
         sf.prefetch(torch.arange(k, k + 3))
     assert len(sf._ahead) == sf.AHEAD
     sf.prefetch(torch.arange(0, 20))
-    new = (ref[:20].float() + 1).half()
+    new = ref[:20] + 1
     sf[torch.arange(0, 20)] = new
     assert not sf._ahead and torch.equal(sf[torch.arange(0, 20)], new)
 
