@@ -23,7 +23,7 @@ refines and validates. Each step can be run from a web dashboard, from Python, f
 assistant through the Model Context Protocol (MCP). Jobs read and write RELION and cryoSPARC files, so that a single
 step can be run within a project processed elsewhere.
 
-Celeris is alpha software (version 0.4.4). It has been tested on the data sets named on this page and in
+Celeris is alpha software (version 0.4.4.1). It has been tested on the data sets named on this page and in
 [docs/results.md](docs/results.md); settings and file layouts may change between versions.
 
 **Website:** https://dzyla.github.io/celeris · **Documentation:** [user guides](#documentation),
@@ -296,7 +296,7 @@ where each version's own DOI is listed; also in [CITATION.cff](CITATION.cff), Gi
   author  = {Zyla, Dawid S.},
   title   = {Celeris: GPU cryo-EM processing in PyTorch},
   year    = {2026},
-  version = {0.4.4},
+  version = {0.4.4.1},
   doi     = {10.5281/zenodo.25214788},
   url     = {https://github.com/dzyla/celeris}
 }

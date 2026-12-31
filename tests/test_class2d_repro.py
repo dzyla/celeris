@@ -503,3 +503,23 @@ def test_dashboard_load_stops_the_previous_load(images, tmp_path, monkeypatch):
     assert st.job.get("done") and st.job.get("error") is None, st.job
     assert not clf._loader.is_alive() and clf._n_loaded < clf.N and old.clf is None
     assert st.session.loaded == [str(stack)]
+
+
+def test_a_device_threads_cannot_share_is_loaded_before_the_work(images, monkeypatch):
+    """On a device two threads may not share (gpu.shared_by_threads False: MPS), the constructor returns only once every
+    particle is loaded, so none of the caller's GPU work runs beside the loader's (a 1,000,000-particle Class2D on an M4
+    Pro aborted in the loading window, 2 of 3 runs)."""
+    monkeypatch.setattr(gpu, "shared_by_threads", lambda dev: False)
+    logged = []
+    p = Params(n_classes=4, diameter_a=160.0, max_res_a=25.0, seed=3, polarity=1)
+    clf = Classifier2D(_Source(images, 0.03), p, devices=[gpu.default()], log=logged.append)
+    assert clf._n_loaded == clf.N
+    assert any("loaded before the work starts" in str(m) for m in logged)
+
+
+def test_other_devices_start_while_loading(images):
+    """Elsewhere the work starts while the loader still reads (the early start is kept)."""
+    assert gpu.shared_by_threads(torch.device("cpu"))
+    clf = _clf(images, 0.05)
+    assert clf._n_loaded < clf.N
+    clf.stop_loading(timeout=60)
