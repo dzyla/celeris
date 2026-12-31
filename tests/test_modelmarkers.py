@@ -152,6 +152,8 @@ def test_markers_never_wait_for_a_busy_helper_and_a_stuck_one_is_ended(monkeypat
     finally:
         mm._helper_lock.release()
     assert r.returncode == 0 and ran and ran[0][-2:] == ["/r", "001_RefineModel"]
+    if os.name == "nt":                            # (Windows: no kept helper - every request a process of its own, above)
+        return
     # a helper that never answers
     sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], stdin=subprocess.PIPE,
                                stdout=subprocess.PIPE, text=True)
