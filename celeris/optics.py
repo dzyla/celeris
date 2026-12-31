@@ -665,8 +665,13 @@ def batch_rows(dev, per_row: float, cap: int, share: float = FIT_SHARE, reserve:
     cap = max(1, int(cap))
     if not gpu.is_gpu(dev):
         return cap
-    from . import abinitio as ab
-    free = max(0.0, ab._free(dev) - float(reserve))
+    from .engine import ordered_batch_budget
+    budget = ordered_batch_budget(dev)
+    if budget is not None:
+        free = max(0.0, budget - float(reserve))
+    else:
+        from . import abinitio as ab
+        free = max(0.0, ab._free(dev) - float(reserve))
     return int(max(min(cap, MIN_ROWS), min(cap, share * free // max(per_row, 1))))
 
 

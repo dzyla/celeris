@@ -3962,15 +3962,9 @@ def global_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs
     cur_ll = torch.zeros(n, device=dev)
     A, t = A.to(dev), t.to(dev)
     Fb = int(band.sum())
-    if torch.are_deterministic_algorithms_enabled() and torch.device(dev).type == "cuda":
-        # GEMM shapes affect rounding. Size the search from the configured device budget,
-        # independent of how much memory another job is using during this iteration.
-        from .engine import gpu_share, planned_free
-        total = gpu.total_memory(dev)
-        share = gpu_share(total)
-        budget = min(planned_free(total), total if share is None else share)
-        free = min(8_000_000_000, budget // 4)
-    else:
+    from .engine import ordered_batch_budget
+    free = ordered_batch_budget(dev)
+    if free is None:
         free = _free(dev, release=not cache_free)
     npc = int(max(256, min(n, 0.1 * free / (Fb * 12 + b * (b // 2 + 1) * 40))))
     npc = max(64, npc // S) if S > 1 else npc       # each offset's spectra and scores

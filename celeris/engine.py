@@ -224,6 +224,24 @@ def load_cap(dev) -> int:
     return MPS_LOAD_CAP if gpu.is_mps(dev) else 2048
 
 
+def ordered_batch_budget(dev: torch.device | str) -> int | None:
+    """Stable CUDA workspace sizing for operations whose batch shapes affect rounding.
+
+    Reserve at most a quarter of the configured allowance for a batch, up to 8 GB.
+    The loader and fitting loops still retry a smaller batch on actual exhaustion.
+    """
+    if not torch.are_deterministic_algorithms_enabled() or torch.device(dev).type != "cuda":
+        return None
+    total = gpu.total_memory(dev)
+    share = gpu_share(total)
+    return min(8_000_000_000, min(planned_free(total), total if share is None else share) // 4)
+
+
+def _image_step(dev: torch.device | str, box: int) -> int:
+    budget = ordered_batch_budget(dev)
+    return load_step(box, gpu_free(dev) if budget is None else budget, cap=load_cap(dev))
+
+
 def gpu_free(dev) -> int:
     """Memory (bytes) this process may still plan to use on dev: what the device has free, less a headroom of 10 % of
     the card (at least 1.5 GB) that is never planned for (the display, other programs, allocations that are not
@@ -2255,9 +2273,9 @@ class Classifier2D:
                 waits = _Waited(_grouped(source.chunks(shuffle_seed=self.p.seed, **kw16), LOAD_GROUP))
                 rate = _LoadRate(source)
                 lp = _LoadProf(dev)
-                step = load_step(B, gpu_free(dev), cap=load_cap(dev)) if gpu.is_gpu(dev) else 2048
+                step = _image_step(dev, B) if gpu.is_gpu(dev) else 2048
                 if step < 2048:
-                    self.log(f"[load] {step} images per GPU step (box {B}, from the free GPU memory)")
+                    self.log(f"[load] {step} images per GPU step (box {B})")
                 def group(seq, rows, imgs, dev, stream, step, lp, mask, bg, W):
                     """One group of images (number seq in the reader's order) through the loader on dev: to the
                     device, optics, normalisation, FFT, store. Returns the images it blanked with their warnings, which
@@ -2393,7 +2411,7 @@ class Classifier2D:
                         def run(take):
                             st = gpu.stream(d)
                             with gpu.use(d), gpu.on_stream(st):
-                                sp = load_step(B, gpu_free(d), cap=load_cap(d))
+                                sp = _image_step(d, B)
                                 m_, b_ = mask.to(d), bg.to(d)
                                 w_ = None if rf is None else rf["W"].to(d)
                                 while (g_ := take()) is not None:
