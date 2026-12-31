@@ -27,7 +27,7 @@ def register(kernel: Callable) -> None:
     def read_spectra(
         values: 'tl.tensor', scales: 'tl.tensor', shells: 'tl.tensor', rows: 'tl.tensor', packed: 'tl.tensor',
         out: 'tl.tensor', width: 'tl.tensor', nsh: 'tl.tensor', count: 'tl.tensor', stride: 'tl.tensor',
-        inv_scale: 'tl.tensor', BLOCK: tl.constexpr,
+        BLOCK: tl.constexpr,
     ) -> None:
         # The packed store can exceed 2^31 elements even for small batches.
         row = tl.program_id(0).to(tl.int64)
@@ -38,11 +38,8 @@ def register(kernel: Callable) -> None:
         q = values + (src * width + k) * 2
         re = tl.load(q, valid, 0).to(tl.float32)
         im = tl.load(q + 1, valid, 0).to(tl.float32)
-        if scales is not None:
-            shell = tl.load(shells + k, valid, 0)
-            factor = tl.load(scales + src * nsh + shell, valid, 0.)
-        else:
-            factor = inv_scale
+        shell = tl.load(shells + k, valid, 0)
+        factor = tl.load(scales + src * nsh + shell, valid, 0.)
         dst = out + (row * stride + i) * 2
         tl.store(dst, re * factor, i < stride)
         tl.store(dst + 1, im * factor, i < stride)

@@ -1150,10 +1150,10 @@ def triton_cdiv(a: int, b: int) -> int:
 
 
 def read_spectra(
-    values: torch.Tensor, scales: torch.Tensor | None, shells: torch.Tensor | None, rows: torch.Tensor,
-    packed: torch.Tensor, count: int, b: int, scale: float,
+    values: torch.Tensor, scales: torch.Tensor, shells: torch.Tensor, rows: torch.Tensor,
+    packed: torch.Tensor, count: int, b: int,
 ) -> torch.Tensor:
-    """Gather a resident packed store directly into a zero-padded Fourier grid."""
+    """Gather a resident int8 store directly into a zero-padded Fourier grid."""
     device = values.device
     out = torch.empty((len(rows), b, b // 2 + 1), device=device, dtype=torch.complex64)
     block = 256
@@ -1162,8 +1162,7 @@ def read_spectra(
     # A caller can reuse a pinned index buffer immediately after get returns.
     indices = rows.contiguous().to(device, non_blocking=not rows.is_pinned())
     go(values, scales, shells, indices, packed, torch.view_as_real(out),
-       values.size(1), 0 if scales is None else scales.size(1), count, len(packed),
-       1.0 / scale if scales is None else 1.0, block)
+       values.size(1), scales.size(1), count, len(packed), block)
     return out
 
 

@@ -815,8 +815,7 @@ class PackedSpectra:
         target = torch.device(dev)
         if (not gpu.uses_cuda(values.device) or target.type != values.device.type or lo != 0 or hi != self.N
                 or not values.is_contiguous() or values.requires_grad
-                or (scales is not None and (not scales.is_contiguous() or scales.requires_grad))
-                or (scales is None and not 1e-30 < self.scale_ < 1e30)
+                or scales is None or not scales.is_contiguous() or scales.requires_grad
                 or self.F_mem >= 2**31 or not 0 < b * (b // 2 + 1) <= 65535 * 256):
             return None
         target = gpu._index(target)
@@ -835,7 +834,7 @@ class PackedSpectra:
                 layout = torch.full((b * (b // 2 + 1),), self.F_mem, dtype=torch.int32)
                 layout[flat] = torch.arange(self.F_mem, dtype=torch.int32) if sel is None else sel.int()
                 packed = c["packed"] = layout.to(target)
-            return splat.read_spectra(values, scales, c["sh"], idx, packed, n_k, b, self.scale_)
+            return splat.read_spectra(values, scales, c["sh"], idx, packed, n_k, b)
         except gpu.OutOfMemoryError:
             raise
         except Exception as exc:
@@ -852,7 +851,8 @@ class PackedSpectra:
         lim = (b // 2) * math.sqrt(2) + 1 if b < self.b else None
         k = kmax if lim is None else (lim if kmax is None else min(kmax, lim))
         n_k = self.count(k)
-        if n and n_k and n_k <= self.F_mem and len(self.shards) == 1 and gpu.uses_cuda(self.shards[0][3].device):
+        # Keep the store's division for FP16. A rounded reciprocal can change the last bit.
+        if self.bits == 8 and n and n_k and n_k <= self.F_mem and len(self.shards) == 1:
             direct = self._resident_read(idx, dev, b, n_k)
             if direct is not None:
                 return direct

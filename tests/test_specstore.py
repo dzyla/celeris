@@ -45,6 +45,17 @@ def test_disc_order():
     assert packed_bytes(b, 8) < 0.5 * packed_bytes(b, 16) + (b // 2 + 1) * 4 + 1
 
 
+@pytest.mark.parametrize("box", [320, 360, 400])
+def test_resident_half_spectra_use_store_division(box: int) -> None:
+    dev = gpu.default()
+    store = PackedSpectra(2, box, 16, float(box), None, "shards", [dev])
+    rows = torch.tensor([1, 0])
+    store.put(torch.arange(2), _spectra(2, box).to(dev))
+    expected = store.shards[0][3][rows].float() / float(box)
+    actual = store.get(rows, dev, box).flatten(1)[:, store._consts(dev)["pos"]]
+    assert torch.equal(torch.view_as_real(actual).view(torch.int32), expected.view(torch.int32))
+
+
 @pytest.mark.parametrize("bits", [16, 8])
 def test_round_trip_full_crop_pad_band(bits):
     n, b = 40, 48
