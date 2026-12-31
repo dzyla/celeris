@@ -74,6 +74,7 @@ stall), branches with their final scores, disk use (project, data/, jobs/), tota
 """
 from __future__ import annotations
 
+from typing import Any, TYPE_CHECKING
 import argparse
 import glob
 import json
@@ -87,6 +88,9 @@ import sys
 import threading
 import time
 import traceback
+
+if TYPE_CHECKING:
+    import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
@@ -489,6 +493,34 @@ class Bench:
         return int(j["id"].max()) if len(j) else 0
 
     # ------------------------------------------------------------------ the chain
+    def _stored_movie_chain(self, imp: Any, motion: Any) -> tuple:
+        """Queue the default movie stages together using the scheduler's chain."""
+        from celeris import scheduler
+        pick = dict(diameter_a=self.cfg["diameter_a"])
+        self.intervene("pick", "input", "particle diameter for the queued picker", str(pick))
+        started = time.time()
+        mc = self.prj.run("MotionCtf", inputs=dict(movies=imp.id), settings=motion, wait=False, log=False)
+        pk = self.prj.run("Pick", inputs=dict(micrographs=mc.id), settings=pick, wait=False, log=False)
+        ex = self.prj.run("Extract", inputs=dict(picks=pk.id), settings={}, wait=False, log=False)
+        scheduler.run_job(self.store, mc.id, log=self.joblog)
+        elapsed = round(time.time() - started, 1)
+        log(f"[movie chain] MotionCtf, Pick and Extract together took {elapsed} s")
+        for job, stage, settings in [(mc, "motion", motion), (pk, "pick", pick), (ex, "extract", {})]:
+            record = self.job_record(job, stage, started, user=settings)
+            # All three catalog clocks overlap. Keep them for inspection
+            # and account for the complete interval once, at chain entry.
+            record["concurrent_s"] = record["seconds"]
+            record["seconds"] = elapsed if job is mc else None
+            record["gpus"] = record["gpus"] or 1  # Inline jobs share the process device.
+            record["gpu_hours"] = round(elapsed * record["gpus"] / 3600, 4) if job is mc else None
+            self.res["stages"].append(record)
+            for warning in record["warnings"]:
+                self.res["notes"].append(f"{job.name}: warning: {warning}")
+            if record["status"] != "finished":
+                raise RuntimeError(f"{job.name} ended with status {record['status']}")
+        self.save()
+        return pk, ex
+
     def run(self, select_modes=("auto", "rule"), arms=("default",)):
         """arms: "default" (blob picks), "deposited" (the authors' coordinates, cfg deposited_picks), "tm" (2D template
         matching with a template from another entry, cfg template). Each arm goes through the same downstream steps."""
@@ -510,6 +542,13 @@ class Bench:
         mc_user = {k: v for k, v in c["acquisition"].items() if k in MC_KEYS}
         if c.get("gain"):
             mc_user["gain"] = c["gain"]
+        if (os.environ.get("CELERIS_CHAIN_STORED") == "1" and self.inline and tuple(arms) == ("default",)
+                and c.get("diameter_a") and not any(c.get(k) for k in
+                ("curate", "extract_2d", "delete_movies_after_motion", "min_free_gb", "helical", "stain"))):
+            self.res["movies"] = n_mov
+            pk, ex = self._stored_movie_chain(imp, mc_user)
+            self.particle_arm("default", pk, ex)
+            return self.finish()
         mc = self.step("motion", "MotionCtf", imp.id, inputs=dict(movies=imp.id), user=mc_user)
         if mc is None or mc.status != "finished":
             return self.finish()
@@ -558,17 +597,18 @@ class Bench:
     def _name(self, arm, stage):
         return stage if arm == "default" else f"{arm}_{stage}"
 
-    def particle_arm(self, arm, pk):
+    def particle_arm(self, arm, pk, ex=None):
         """Extract -> Class2D -> Select (each mode) -> InitialModel -> Refine3D -> post steps, from a picks job."""
         nm = lambda st: self._name(arm, st)                     # noqa: E731
         c = self.cfg
         self.pick_job = pk.id
         e2d = dict(c.get("extract_2d") or {})                  # cfg extract_2d {preset, settings...}: binned for 2D
-        if e2d:
-            ex = self.step(nm("extract"), "Extract", pk.id, inputs=dict(picks=pk.id), suggest=False,
-                           preset=e2d.pop("preset", None), settings=e2d)
-        else:
-            ex = self.step(nm("extract"), "Extract", pk.id, inputs=dict(picks=pk.id))
+        if ex is None:
+            if e2d:
+                ex = self.step(nm("extract"), "Extract", pk.id, inputs=dict(picks=pk.id), suggest=False,
+                               preset=e2d.pop("preset", None), settings=e2d)
+            else:
+                ex = self.step(nm("extract"), "Extract", pk.id, inputs=dict(picks=pk.id))
         if ex is None or ex.status != "finished":
             return
         c2d = dict(c.get("class2d") or {})                     # cfg class2d {preset, settings...}
@@ -1084,7 +1124,13 @@ def run_dataset(cfg: dict, root: str, out: str, select="auto,rule", arms="defaul
         json.dump(cfg, f, indent=1)
     b = Bench(cfg, root, out, inline=inline)
     try:
-        b.run(tuple(select.split(",")), arms_for(cfg, arms))
+        from contextlib import nullcontext
+        reports = nullcontext()
+        if inline and os.environ.get("CELERIS_BACKGROUND_REPORTS") == "1":
+            from celeris.plotstyle import background_reports
+            reports = background_reports()
+        with reports:
+            b.run(tuple(select.split(",")), arms_for(cfg, arms))
     except Exception as e:                                     # noqa: BLE001 - whatever stopped the chain is a result
         b.intervene("harness", "failure", f"{type(e).__name__}: {e}", traceback.format_exc())
         b.finish()
@@ -1241,34 +1287,34 @@ def score(cfg: dict, root: str, jobs, files, out: str, hold: bool = True) -> dic
         model = modelval.subset(model, ~np.isin(model.resname.astype(str), ("HOH", "WAT", "DOD")))
     ref = deposited_map(cfg, root) if cfg.get("map") else None
     bands = [tuple(b) for b in cfg.get("bands", [[8, 5], [5, 4], [4, 3.5], [3.5, 3.0]])]
-    rows, items = [], []
-    for jid in jobs:
-        j = prj.job(int(jid))
-        h1, h2, apix = j.half_maps()
-        try:
-            mk, _ = j.mask()
-        except Exception:                                      # noqa: BLE001
-            mk = None
-        items.append((dict(job=j.id, name=j.name, type=j.type, resolution_a=j.summary.get("resolution_a"),
-                           resolution_interp_a=j.summary.get("resolution_interp_a")), h1, h2, apix, mk))
-    for spec in files:                                         # NAME=half1.mrc,half2.mrc[,mask.mrc]: other programs
-        name, paths = spec.split("=", 1)
-        paths = paths.split(",")
-        h1, apix = cel.read_mrc(paths[0])
-        h2, _ = cel.read_mrc(paths[1])
-        mk = cel.read_mrc(paths[2])[0] if len(paths) > 2 else None
-        items.append((dict(job=None, name=name, resolution_a=None, resolution_interp_a=None), h1, h2, apix, mk))
-    for head, h1, h2, apix, mk in items:
+    rows = []
+
+    # Finish each pair before reading the next three full-size volumes.
+    def score_one(head: dict, h1: np.ndarray, h2: np.ndarray, apix: float, mk: np.ndarray | None) -> None:
         h1, h2 = np.asarray(h1, np.float32), np.asarray(h2, np.float32)
         mk = np.asarray(mk, np.float32) if mk is not None and np.shape(mk) == h1.shape else None
-        avg = 0.5 * (h1 + h2)
+        if model is not None:
+            import torch
+            from celeris.engine import gpu_free
+            dev = gpu.default()
+            # Upload both halves once if there is also room for alignment
+            # and validation. Only these private GPU copies may be modified.
+            resident = gpu.nvidia_arch(dev) is not None and gpu_free(dev) > 24 * h1.nbytes
+            if resident:
+                h1, h2 = (torch.as_tensor(h, device=dev).contiguous() for h in (h1, h2))
+            else:
+                h1, h2 = (torch.as_tensor(h) for h in (h1, h2))
+            avg = (h1 + h2).mul_(0.5).to(dev)
+        else:
+            avg = h1 + h2
+            avg *= 0.5
         n = h1.shape[0]
         box_a = n * apix
         row = dict(head, apix=round(float(apix), 4), box=n)
         if model is not None:
             notes = []
             md = dock(model, avg, apix, mk, log=lambda *x: notes.append(" ".join(str(y) for y in x)))
-            r = modelval.validate(avg, md, apix, h1, h2, q=False, log=lambda *x: None)
+            r = modelval.validate(avg, md, apix, h1, h2, q=False, log=lambda *x: None, overwrite_halves=resident)
             cv = np.asarray(r["curves"]["map_model_masked"], float)
             row.update(cc_mask=r["summary"].get("cc_model_mask"),
                        mm_fsc05_a=round(box_a / max(float(fsc_crossing(cv, 0.5)), 1e-6), 3),
@@ -1285,6 +1331,25 @@ def score(cfg: dict, root: str, jobs, files, out: str, hold: bool = True) -> dic
             row.setdefault("hand_mirrored", bool(al["flipped"]))
         rows.append(row)
         log(json.dumps(row, default=str))
+
+    for jid in jobs:
+        j = prj.job(int(jid))
+        h1, h2, apix = j.half_maps()
+        try:
+            mk, _ = j.mask()
+        except Exception:                                      # noqa: BLE001
+            mk = None
+        score_one(dict(job=j.id, name=j.name, type=j.type, resolution_a=j.summary.get("resolution_a"),
+                       resolution_interp_a=j.summary.get("resolution_interp_a")), h1, h2, apix, mk)
+        del h1, h2, mk
+    for spec in files:                                         # NAME=half1.mrc,half2.mrc[,mask.mrc]: other programs
+        name, paths = spec.split("=", 1)
+        paths = paths.split(",")
+        h1, apix = cel.read_mrc(paths[0])
+        h2, _ = cel.read_mrc(paths[1])
+        mk = cel.read_mrc(paths[2])[0] if len(paths) > 2 else None
+        score_one(dict(job=None, name=name, resolution_a=None, resolution_interp_a=None), h1, h2, apix, mk)
+        del h1, h2, mk
     res = dict(model=cfg.get("model"), map=cfg.get("map"), bands=bands, rows=rows)
     with open(out, "w") as f:
         json.dump(res, f, indent=1, default=float)

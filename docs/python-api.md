@@ -11,6 +11,23 @@ import celeris as cel
 The implementation is in `celeris/api.py`; `help(prj.refine3d)`, `help(cel.mask)` and so on show each function's
 settings.
 
+## Reading ahead during startup
+
+On Linux with a local TIFF collection, the first project open can
+overlap file reads. The optional helper requests up to 256 MiB of
+reclaimable file pages from the first four TIFFs in filename order.
+It stops issuing hints on context exit. Use it before the first call
+that imports PyTorch. Direct I/O bypasses the helper.
+
+```python
+from celeris.movieio import prefetch_movies
+
+movies = "/data/movies/*.tiff"
+with prefetch_movies(movies):
+    prj = cel.open("/data/bgal", create=True)
+prj.run("Import", inputs={}, settings={"movies": movies}, inline=True)
+```
+
 ## Projects and jobs
 
 ```python

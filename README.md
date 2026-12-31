@@ -177,6 +177,8 @@ jobs and read results; the user confirms class selections.
 
 ## Measured results
 
+See the [H200 benchmark guide](docs/h200-tutorial.md) for the paired tutorial runner.
+
 A reported resolution is the corrected masked FSC 0.143 read with RELION's shell rule. The half-map FSC can rise
 without the map improving, so maps are also scored by their FSC against a deposited atomic model ("map-model FSC").
 Each row names its data set and conditions; most results come from one run on one data set and describe that data set,
