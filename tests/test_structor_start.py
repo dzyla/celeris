@@ -1061,11 +1061,15 @@ def test_plain_mode_unchanged(tmp_path):
     assert hashlib.sha1(json.dumps(r["rows"], sort_keys=True).encode()).hexdigest()[:16] == PLAIN["rows"]
     X = np.asarray(r["refined"].xyz, np.float64)
     assert len(X) == PLAIN["n"]
-    # tolerances of one model of random 0.05 A shifts per atom: sums 0.05 sqrt(n) A, sum of squares 2 |x| 0.05 sqrt(n) =
-    # 0.1 sqrt(sq) (~107 here), for other CPUs (a cluster node's: sums 0.52 / 0.09 / 0.31 A from this baseline); on one
-    # CPU the result is the same at 1, 4 and 16 threads and run to run
-    assert np.allclose(X.sum(0), PLAIN["sums"], atol=0.05 * len(X) ** 0.5)
-    assert abs((X ** 2).sum() - PLAIN["sq"]) < 0.1 * PLAIN["sq"] ** 0.5
+    # other CPUs: the refinement differs in the last bits and the refined model moves as a whole by thousandths of an
+    # angstrom, so its centre and RMS radius are bounded (0.02 A each), not the sums by 0.05 sqrt(n) of independent
+    # shifts. Centre from this baseline: a cluster node 0.0015 / 0.0003 / 0.0009 A (sums 0.52 / 0.09 / 0.31 A),
+    # a GitHub Linux runner 0.0041 / 0.0013 / 0.0023 A (sums 1.43 / 0.43 / 0.80 A over 347 atoms, past
+    # 0.05 sqrt(n) = 0.93). On one CPU the result is the same at 1, 4 and 16 threads and run to run; the exact check is
+    # the comparison in this process below
+    n_ = len(X)
+    assert np.allclose(X.sum(0) / n_, np.asarray(PLAIN["sums"]) / n_, atol=0.02)
+    assert abs(np.sqrt((X ** 2).sum() / n_) - np.sqrt(PLAIN["sq"] / n_)) < 0.02
     # Coordinate sums survive an exchange of CD1 and CD2. Check both refined Leu by name.
     ca, keys, atoms = _residues(r["refined"])
     leu = [key for i, key in zip(ca, keys) if r["refined"].resname[i] == "LEU"]
