@@ -101,38 +101,6 @@ def register(kernel: Callable, sampler: Callable) -> None:
         tl.store(indices + out, tl.where(nan < width, nan, first))
 
     @kernel
-    def density(
-        vol: 'tl.tensor', centres: 'tl.tensor', radii: 'tl.tensor', factors: 'tl.tensor', amplitude: 'tl.tensor',
-        n: 'tl.tensor', H: tl.constexpr, BLOCK: tl.constexpr,
-    ) -> None:
-        # One atom per row. Retain the per-axis exp factors and form only the
-        # products inside this atom's clipped sphere, directly in registers.
-        atom = tl.program_id(0)
-        h = tl.load(radii + atom)
-        L: tl.constexpr = 2 * H + 1
-        start = tl.program_id(1) * BLOCK
-        p = start + tl.arange(0, BLOCK)
-        z = p // (L * L)
-        y = p // L % L
-        x = p % L
-        dx, dy, dz = x - H, y - H, z - H
-        valid = (tl.abs(dx) <= h) & (tl.abs(dy) <= h) & (tl.abs(dz) <= h)
-        valid &= dx * dx + dy * dy + dz * dz <= (h + 1) * (h + 1)
-        ix = dx + tl.load(centres + atom * 3)
-        iy = dy + tl.load(centres + atom * 3 + 1)
-        iz = dz + tl.load(centres + atom * 3 + 2)
-        valid &= (ix >= 0) & (ix < n) & (iy >= 0) & (iy < n) & (iz >= 0) & (iz < n)
-        value = tl.full((BLOCK,), 0., tl.float32)
-        for term in tl.static_range(5):
-            e = factors + (atom * 5 + term) * L * 3
-            a = tl.load(amplitude + atom * 5 + term)
-            ez = tl.load(e + z * 3 + 2, z < L, 0.)
-            ey = tl.load(e + y * 3 + 1)
-            ex = tl.load(e + x * 3)
-            value += ((ez * a) * ey) * ex
-        tl.atomic_add(vol + (iz * n + iy) * n + ix, value, mask=valid, sem="relaxed")
-
-    @kernel
     def extent(src: 'tl.tensor', maxima: 'tl.tensor', G: tl.constexpr, BLOCK: tl.constexpr) -> None:
         # A non-finite entry requires the general eight-corner path (0 * NaN).
         H: tl.constexpr = G // 2
@@ -399,46 +367,6 @@ def register(kernel: Callable, sampler: Callable) -> None:
         tl.atomic_add(sums + stride + j, (ar*ar + ai*ai) * w, mask=valid, sem="relaxed")
         tl.atomic_add(sums + 2*stride + j, (br*br + bi*bi) * w, mask=valid, sem="relaxed")
 
-    @triton.jit
-    def _cubic_axis(
-        x: 'tl.tensor', n: 'tl.tensor',
-    ) -> 'tuple[tl.tensor, tuple[tl.tensor, tl.tensor, tl.tensor, tl.tensor]]':
-        # Invalid or far-out coordinates have no taps. Avoid undefined float-to-int casts.
-        x = tl.where((x >= -2.) & (x < n + 1), x, -4.)
-        base = tl.floor(x)
-        t = x - base
-        t2 = t * t
-        t3 = t2 * t
-        return base.to(tl.int32), ((-t3 + 2*t2 - t)*0.5, (3*t3 - 5*t2 + 2)*0.5,
-                                   (-3*t3 + 4*t2 + t)*0.5, (t3 - t2)*0.5)
-
-    @kernel
-    def cubic(
-        vol: 'tl.tensor', points: 'tl.tensor', out: 'tl.tensor', count: 'tl.tensor', n: 'tl.tensor',
-        BLOCK: tl.constexpr,
-    ) -> None:
-        # Keep the z, y, x accumulation order of modelval._cubic.
-        i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
-        live = i < count
-        x, wx = _cubic_axis(tl.load(points + 3*i, live, 0.).to(tl.float32), n)
-        y, wy = _cubic_axis(tl.load(points + 3*i + 1, live, 0.).to(tl.float32), n)
-        z, wz = _cubic_axis(tl.load(points + 3*i + 2, live, 0.).to(tl.float32), n)
-        total = tl.full((BLOCK,), 0., tl.float32)
-        for a in range(4):
-            weight = tl.where(a == 0, wz[0], tl.where(a == 1, wz[1], tl.where(a == 2, wz[2], wz[3])))
-            iz = z + a - 1
-            for b in tl.static_range(4):
-                iy = y + b - 1
-                inside = (iz >= 0) & (iz < n) & (iy >= 0) & (iy < n)
-                row = (iz * n + iy) * n
-                wzy = weight * wy[b]
-                for c in tl.static_range(4):
-                    ix = x + c - 1
-                    valid = inside & (ix >= 0) & (ix < n)
-                    v = tl.load(vol + row + ix, valid, 0.)
-                    total += tl.where(valid, wzy * wx[c] * v, 0.)
-        tl.store(out + i, total, live)
-
     @kernel
     def axial_warp(
         xy: 'tl.tensor', values: 'tl.tensor', dst: 'tl.tensor', n: 'tl.tensor', width: 'tl.tensor',
@@ -461,42 +389,3 @@ def register(kernel: Callable, sampler: Callable) -> None:
             dy = tl.fma(wy * wx, tl.load(values + 2 * j + 1), dy)
         tl.store(dst + 2 * i, px + dx.to(tl.float32), i < n)
         tl.store(dst + 2 * i + 1, py + dy.to(tl.float32), i < n)
-
-    @triton.jit
-    def _holdout_coord(x: 'tl.tensor', scale: 'tl.tensor', size: 'tl.tensor', recip: 'tl.tensor') -> tl.tensor:
-        # Keep the rounding of grid_sample's align_corners=True coordinate round trip.
-        g = 2.0 * (x * scale + size // 2) * recip - 1.0
-        u = ((g + 1.0) * 0.5) * (size - 1)
-        # Match CUDA grid_sample rounding at the first pixel and its padded neighbour.
-        return tl.where(tl.abs(u) < 1., (u - 1.) + 1., u)
-
-
-    @kernel
-    def holdout(
-        img: 'tl.tensor', centers: 'tl.tensor', offsets: 'tl.tensor', dst: 'tl.tensor', scale: 'tl.tensor',
-        rx: 'tl.tensor', ry: 'tl.tensor', w: 'tl.tensor', h: 'tl.tensor', n: 'tl.tensor', SUB: tl.constexpr,
-        B: tl.constexpr,
-    ) -> None:
-        j = tl.program_id(0) * B + tl.arange(0, B)
-        i = tl.program_id(1)
-        x = tl.load(centers + 2 * i) + tl.load(offsets + 2 * j, j < n, 0.)
-        y = tl.load(centers + 2 * i + 1) + tl.load(offsets + 2 * j + 1, j < n, 0.)
-        x = _holdout_coord(x, scale, w, rx)
-        y = _holdout_coord(y, scale, h, ry)
-        x0, y0 = tl.floor(x).to(tl.int32), tl.floor(y).to(tl.int32)
-        acc = tl.full((B,), 0., tl.float32)
-        # CUDA reference contracts the NW and SW terms only. Start with NE.
-        for step in tl.static_range(4):
-            k = step ^ (step < 2)
-            a, b = x0 + (k % 2), y0 + (k // 2)
-            valid = (a >= 0) & (a < w) & (b >= 0) & (b < h)
-            v = tl.load(img + b * w + a, valid, 0.)
-            wx = x - x0 if k % 2 else (x0 + 1) - x
-            wy = y - y0 if k // 2 else (y0 + 1) - y
-            if k % 2 == 0:
-                acc = tl.where(valid, tl.fma(v, wx * wy, acc), acc)
-            else:
-                acc = tl.where(valid, v * (wx * wy) + acc, acc)
-        ptr = dst + i * n + j
-        prev = tl.load(ptr, j < n, 0.)
-        tl.store(ptr, prev - acc if SUB else prev + acc, j < n)

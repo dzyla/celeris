@@ -1429,17 +1429,6 @@ def translation_peak(
     return score, indices.gather(1, tile[:, None])[:, 0].long()
 
 
-def add_density(
-    vol: torch.Tensor, centres: torch.Tensor, radii: torch.Tensor, factors: torch.Tensor, amplitude: torch.Tensor,
-    n: int,
-) -> None:
-    """Accumulate five separable FP32 electron scattering terms per atom."""
-    size = factors.shape[2]
-    block = 256
-    go = gpu.launch(_K["density"], (len(centres), triton_cdiv(size**3, block)), vol.device)
-    go(vol, centres, radii, factors, amplitude, n, H=size // 2, BLOCK=block)
-
-
 def solve_rows(acc: torch.Tensor, reg: torch.Tensor, G: int) -> tuple | None:
     """Offsets of the nonempty prefixes in a half grid, or None for dense grids.
 
@@ -1820,21 +1809,6 @@ def read_spectra(
     return out
 
 
-def cubic_samples(vol: torch.Tensor, points: torch.Tensor) -> torch.Tensor | None:
-    """Catmull-Rom interpolation for contiguous cubic FP32 maps on NVIDIA."""
-    n = vol.shape[0]
-    if (vol.shape != (n, n, n) or vol.numel() >= 2**31 or not n or vol.dtype != torch.float32
-            or points.shape[-1] != 3 or not 0 < points.numel() < 2**31
-            or points.dtype not in (torch.float32, torch.float64) or not _raw_inputs(vol, points)
-            or not enabled(vol)):
-        return None
-    if not gpu.sm80_or_newer(vol.device):
-        return None
-    out = vol.new_empty(points.shape[:-1])
-    _launch_1d("cubic", out.numel(), vol, points, out, out.numel(), n, enable_fp_fusion=False, block=128)
-    return out
-
-
 def half_turn_max(
     real: torch.Tensor, imag: torch.Tensor, power: torch.Tensor, shifts: int,
     *, offsets: bool = True,
@@ -1867,23 +1841,6 @@ def axial_warp(xy: torch.Tensor, values: torch.Tensor, shape: tuple[int, ...], a
     n = xy.numel() // 2
     _launch_1d("axial_warp", n, xy, values, dst, n, int(w), int(h), float(apix), enable_fp_fusion=False)
     return dst
-
-
-def holdout_update(
-    img: torch.Tensor, centers: torch.Tensor, offsets: torch.Tensor, dst: torch.Tensor, apix: float,
-    subtract: bool,
-) -> None:
-    """Add or remove one tilt without writing the feature × voxel grid to HBM."""
-    h, w = img.shape
-    m, n = len(centers), len(offsets)
-    if (not 0 < m <= 65535 or min(h, w, n) <= 1 or max(img.numel(), m * n, 2 * n) >= 2**31
-            or centers.shape != (m, 2) or offsets.shape != (n, 2) or dst.shape != (m, n)
-            or any(t.dtype != torch.float32 or not t.is_contiguous() or t.requires_grad or t.device != dst.device
-                   for t in (img, centers, offsets, dst))):
-        raise ValueError("unsupported holdout buffers")
-    go = gpu.launch(_K["holdout"], (triton_cdiv(n, 256), m), dst.device)
-    go(img, centers, offsets, dst, 1. / float(apix), 1. / (w - 1), 1. / (h - 1), w, h, n,
-       subtract, 256, enable_fp_fusion=False)
 
 
 def class_shift(
