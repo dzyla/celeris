@@ -9493,11 +9493,11 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                             r.set_real(g_)
                             if h or not window_refs:
                                 g_ = None
-                            lowpass(r, box_a / k_al, box_a)
+                            lowpass(r, box_a / k_al_h[h], box_a)
                             checked_ = share_add(0, ref_real=r.real)
                             refs[0].append(r.projection_layout())
                             if g_ is not None:
-                                r._window_reference(g_, k_al, (box_a / k_al, box_a),
+                                r._window_reference(g_, k_al_h[h], (box_a / k_al_h[h], box_a),
                                                     checked_ if rescue_due else None)
                         del g_, checked_
                     del hr_
