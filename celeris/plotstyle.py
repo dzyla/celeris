@@ -195,7 +195,7 @@ _reports = threading.local()
 def background_reports() -> Iterator[None]:
     """Overlap final CPU plots with computation in an exclusive offline job chain.
 
-    Only the calling thread opts in. Select waits for its galleries. Other jobs may finish before their plots appear.
+    Only the calling thread opts in. Select renders its galleries synchronously. Other jobs may finish before their plots appear.
     Wait for the scope to exit before reading, moving or removing job directories.
     Run from a script with a guarded main entry point.
     A rendering error propagates to the chain. Keep interactive jobs synchronous.
@@ -209,27 +209,34 @@ def background_reports() -> Iterator[None]:
     # A fresh interpreter keeps matplotlib off the compute thread and never
     # forks an initialized CUDA context. Start imports before the first figure.
     with ProcessPoolExecutor(1, mp_context=get_context("spawn")) as pool:
-        pending = deque([pool.submit(apply)])
-        _reports.pool, _reports.pending = pool, pending
+        pending = deque([("plot initialization", pool.submit(apply))])
+        _reports.pool, _reports.pending, _reports.errors = pool, pending, []
         try:
             yield
         except BaseException as chain:
-            wait_for_reports(chain)
+            _finish_reports(chain)
         else:
-            wait_for_reports()
+            _finish_reports()
         finally:
-            del _reports.pool, _reports.pending
+            del _reports.pool, _reports.pending, _reports.errors
 
 
-def wait_for_reports(chain_error: BaseException | None = None) -> None:
-    """Drain the render queue and propagate all failures, including a pending job error."""
-    pending = getattr(_reports, "pending", None)
-    errors = [] if chain_error is None else [chain_error]
-    while pending:
-        try:
-            pending.popleft().result()
-        except BaseException as exc:
-            errors.append(exc)
+def _collect_report() -> None:
+    path, future = _reports.pending.popleft()
+    try:
+        future.result()
+    except Exception as exc:
+        exc.add_note(f"Background report for {path}")
+        _reports.errors.append(exc)
+
+
+def _finish_reports(chain_error: BaseException | None = None) -> None:
+    """Only the scope owner receives errors from unrelated jobs."""
+    while _reports.pending:
+        _collect_report()
+    errors = _reports.errors
+    if chain_error is not None:
+        errors.insert(0, chain_error)
     if len(errors) == 1:
         raise errors[0]
     if errors:
@@ -243,11 +250,10 @@ def report_figure(draw: Callable, path: str | Path | int, *args: Any, **kwargs: 
     from copy import deepcopy
 
     pending = _reports.pending
-    # One class selection writes two galleries each for kept and rejected jobs.
-    while pending and (len(pending) >= 4 or pending[0].done()):
-        pending.popleft().result()
+    while pending and (len(pending) >= 4 or pending[0][1].done()):
+        _collect_report()
     args, kwargs = deepcopy((args, kwargs))
-    pending.append(_reports.pool.submit(draw, path, *args, **kwargs))
+    pending.append((path, _reports.pool.submit(draw, path, *args, **kwargs)))
 
 
 def _render_themed(path: str | Path, draw: Callable, *args: Any, **kwargs: Any) -> None:

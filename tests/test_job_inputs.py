@@ -871,6 +871,16 @@ def test_a_selection_whose_catalog_row_was_not_kept_is_written_again(tmp_path, m
     assert j.find("kept.png") and "written again" in capsys.readouterr().err
 
 
+def test_queue_pressure_does_not_fail_the_next_job() -> None:
+    with pytest.raises(ValueError) as failure:
+        with plotstyle.background_reports():
+            plotstyle.report_figure(int, "bad-figure")
+            for i in range(6):
+                plotstyle.report_figure(int, str(i))
+            drained = True
+    assert drained and "bad-figure" in failure.value.__notes__[0]
+
+
 def test_chain_and_render_failures_are_both_visible() -> None:
     with pytest.raises(ExceptionGroup) as failure, plotstyle.background_reports():
         plotstyle.report_figure(int, "invalid integer")

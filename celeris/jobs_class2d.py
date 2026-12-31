@@ -1560,15 +1560,12 @@ def selection_figures(project: Project, job, kept: dict | None = None) -> list[s
             _selection_figure(job.out(name), imgs, pops, ks, head,
                               f"{len(ks)} classes, {n:,} particles ({100 * n / max(1, pops.sum()):.0f}%) of {c.name}")
             out.append(job.out(name))
-    if out:
-        from .plotstyle import wait_for_reports
-        wait_for_reports()
     return out[::-1] if left_out else out
 
 
 def _selection_figure(path, imgs, pops, classes, head, sub, ncol=10):
-    from .plotstyle import themed_report
-    themed_report(_draw_selection, path, imgs, pops, classes, head, sub, ncol)
+    from .plotstyle import themed
+    themed(_draw_selection)(path, imgs, pops, classes, head, sub, ncol)
 
 
 def _draw_selection(path, imgs, pops, classes, head, sub, ncol):
