@@ -862,7 +862,7 @@ class Particles:
         """Group a pass once to avoid two CUDA nonzero waits per projection.
         A resized OOM retry misses the lookup and groups its rows as usual.
         """
-        if not self.half.is_cuda or n <= step:
+        if not gpu.uses_cuda(self.half.device) or n <= step:
             return {}
         half = self.half[:n].cpu().numpy()
         groups = []
@@ -1619,7 +1619,7 @@ def _image_correction(
 
         def moments(n: int) -> Iterator[tuple[torch.Tensor, torch.Tensor, torch.Tensor]]:
             # Keep the two power tables within one batch spectrum for a single use.
-            cache = 0 < order < n and dev.type == "cuda"
+            cache = 0 < order < n and gpu.uses_cuda(dev)
             if cache:
                 dxp, dyp = [dx ** a for a in powers], [dy ** a for a in powers]
             for o in range(1, order + 1):

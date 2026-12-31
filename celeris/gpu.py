@@ -1748,6 +1748,41 @@ def stream_capturing() -> bool:
     return torch.cuda.is_current_stream_capturing()
 
 
+def _driver_check(result: tuple) -> object:
+    code, *values = result
+    if int(code):
+        raise RuntimeError(str(code))
+    return values[0] if values else None
+
+
+def compile_kernel(dev: torch.device | str, source: bytes, name: bytes) -> object:
+    """Compile a single optional NVRTC entry point under the caller's device guard."""
+    from cuda.bindings import driver, nvrtc
+
+    # A device guard alone may leave the driver context uninitialised.
+    torch.empty(1, device=dev)
+    major, minor = nvidia_arch(dev)[1]
+    options = [f"--gpu-architecture=sm_{major}{minor}".encode(), b"--fmad=true"]
+    program = _driver_check(nvrtc.nvrtcCreateProgram(source, name + b".cu", 0, [], []))
+    try:
+        _driver_check(nvrtc.nvrtcCompileProgram(program, len(options), options))
+        blob = bytes(_driver_check(nvrtc.nvrtcGetCUBINSize(program)))
+        _driver_check(nvrtc.nvrtcGetCUBIN(program, blob))
+    finally:
+        _driver_check(nvrtc.nvrtcDestroyProgram(program))
+    module = _driver_check(driver.cuModuleLoadData(blob))
+    return _driver_check(driver.cuModuleGetFunction(module, name))
+
+
+def launch_compiled(kernel: object, dev: torch.device | str, blocks: int, threads: int,
+                    args: tuple[int, ...], types: tuple[type, ...]) -> None:
+    """Launch a driver kernel on the caller's current stream."""
+    from cuda.bindings import driver
+
+    stream = driver_stream_address(dev)
+    _driver_check(driver.cuLaunchKernel(kernel, blocks, 1, 1, threads, 1, 1, 0, stream, (args, types), 0))
+
+
 def driver_stream_address(dev: torch.device | str) -> int:
     return current_stream(dev).cuda_stream
 

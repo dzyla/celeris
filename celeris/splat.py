@@ -1677,8 +1677,8 @@ def cut_frames(
     _, ny, nx = movie.shape
     dev = movie.device
     boxes = movie.new_empty((batch, bi, bi))
-    gather = _K["cut_frame"][(triton_cdiv(bi * bi, 256), batch)]
-    store = _K["cut_phase"][(triton_cdiv(h * w, 256), batch)]
+    gather = gpu.launch(_K["cut_frame"], (triton_cdiv(bi * bi, 256), batch), dev)
+    store = gpu.launch(_K["cut_phase"], (triton_cdiv(h * w, 256), batch), dev)
     cols, rows, dst = map(torch.view_as_real, (px, py, out))
     with gpu.use(dev):
         for i in range(frames):

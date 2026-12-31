@@ -277,7 +277,7 @@ def _sample_channels(
             and R.shape == (len(R), 3, 3) and len(t) == len(R)
             and vol.is_contiguous() and vol.dtype == torch.float32
             and not any(a.requires_grad or a.is_neg() for a in (vol, R, t))):
-        if vol.is_cuda and gpu.nvidia_arch(dev) is not None and splat.enabled(vol):
+        if gpu.uses_cuda(vol.device) and gpu.nvidia_arch(dev) is not None and splat.enabled(vol):
             with gpu.optional_kernel("rotation sampling", fallback_on_oom=True):
                 return splat.rotate_channels(vol, R, t)
         if dev.type == "cpu" and nb % 8 == 0:
@@ -615,7 +615,7 @@ class _Part(_Level):
         return torch.cat(out)
 
     def _shortlist_density(self, samples: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        if (samples.is_cuda and samples.is_contiguous() and samples.dtype == torch.float32
+        if (gpu.uses_cuda(samples.device) and samples.is_contiguous() and samples.dtype == torch.float32
                 and not samples.requires_grad and samples.numel() < 2**31
                 and not torch.is_autocast_enabled() and gpu.nvidia_arch(samples.device) is not None):
             if splat.enabled(samples):
@@ -663,7 +663,7 @@ class _Part(_Level):
             den = ctx["den"][None]
             # The shortlist shares one denominator across all rotations.
             # Fuse normalization, selection and maximum without a dense copy.
-            if (num.is_cuda and num.numel() < 2**31 and len(idx) and not torch.is_autocast_enabled()
+            if (gpu.uses_cuda(num.device) and num.numel() < 2**31 and len(idx) and not torch.is_autocast_enabled()
                     and num.dtype == dy.dtype == den.dtype == torch.float32
                     and all(t.is_contiguous() and not t.requires_grad for t in (num, dy, den, idx))
                     and gpu.nvidia_arch(num.device) is not None):
@@ -796,7 +796,7 @@ def _distinct_rotations(cand: torch.Tensor, cos_min: float, short: int) -> torch
         return kept
     alive = torch.ones(len(cand), dtype=torch.bool, device=dev)
     for _ in range(min(short, len(cand))):
-        if dev.type == "cuda":
+        if gpu.uses_cuda(dev):
             # Stay on device. When no candidates survive, argmax returns
             # zero, which was already selected on the first iteration.
             j = alive.to(torch.int8).argmax().reshape(1)

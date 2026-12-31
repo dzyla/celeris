@@ -120,9 +120,9 @@ def test_phase_replay_rejects_one_bit_difference(monkeypatch: pytest.MonkeyPatch
         return x
 
     monkeypatch.setattr(gpu, "use", lambda dev: nullcontext())
-    monkeypatch.setattr(pr, "_compile", lambda dev: object())
+    monkeypatch.setattr(gpu, "compile_kernel", lambda *args: object())
     monkeypatch.setattr(pr, "_draw", corrupted)
-    assert pr._verified.__wrapped__(0) is None
+    assert pr._verified.__wrapped__(torch.device("cpu")) is None
     assert calls == [(131072,)]
 
 

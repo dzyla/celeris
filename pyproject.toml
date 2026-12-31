@@ -42,6 +42,7 @@ dependencies = ["torch>=2.6", "numpy", "scipy", "mrcfile", "pandas", "matplotlib
                 "pdb_align @ https://github.com/dzyla/pdb_align/archive/e2e0c3af9589ea26ea1b5239c9be2a2773b38e8f.tar.gz"]
 
 [project.optional-dependencies]
+phase-replay = ["cuda-python>=12.8"]
 nvcomp = ["nvidia-libnvcomp-cu12==6.1.0.15"]
 # pdb_align is a default dependency; `align` stays as an empty extra so that `pip install celeris[align]` of older
 # instructions still works

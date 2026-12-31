@@ -10,7 +10,6 @@ CPU tensors. A device must first match CPU draws including partial groups,
 multiple twists and transitions between volumes. The CPU implementation
 remains the reference on incompatible builds.
 """
-from typing import Any, TYPE_CHECKING
 from concurrent.futures import ThreadPoolExecutor
 import ctypes as ct
 from functools import lru_cache
@@ -25,9 +24,6 @@ import numpy as np
 import torch
 
 from . import gpu
-
-if TYPE_CHECKING:
-    from cuda.bindings.driver import CUfunction
 
 try:
     from ._mapstats import checkpoints, twist
@@ -144,35 +140,7 @@ def _prepare(n: int) -> torch.Tensor:
     return _states(n, _COUNT, 0)
 
 
-def _check(result: tuple) -> Any:
-    code, *values = result
-    if int(code):
-        raise RuntimeError(str(code))
-    return values[0] if values else None
-
-
-def _compile(dev: torch.device | str) -> 'CUfunction | None':
-    from cuda.bindings import driver, nvrtc
-
-    # A device guard alone may leave the driver context uninitialised.
-    torch.empty(1, device=dev)
-    major, minor = gpu.nvidia_arch(dev)[1]
-    source = Path(__file__).with_suffix(".cu").read_bytes()
-    options = [f"--gpu-architecture=sm_{major}{minor}".encode(), b"--fmad=true"]
-    program = _check(nvrtc.nvrtcCreateProgram(source, b"phase_replay.cu", 0, [], []))
-    try:
-        _check(nvrtc.nvrtcCompileProgram(program, len(options), options))
-        blob = bytes(_check(nvrtc.nvrtcGetCUBINSize(program)))
-        _check(nvrtc.nvrtcGetCUBIN(program, blob))
-    finally:
-        _check(nvrtc.nvrtcDestroyProgram(program))
-    module = _check(driver.cuModuleLoadData(blob))
-    return _check(driver.cuModuleGetFunction(module, b"replay"))
-
-
-def _draw(kernel: 'CUfunction', states: torch.Tensor, shape: tuple[int, ...], dev: torch.device | str) -> torch.Tensor:
-    from cuda.bindings import driver
-
+def _draw(kernel: object, states: torch.Tensor, shape: tuple[int, ...], dev: torch.device | str) -> torch.Tensor:
     n = math.prod(shape)
     stride = 624 * _rounds(n)
     blocks = (n + stride - 1) // stride + int(n % 16 != 0)
@@ -184,17 +152,15 @@ def _draw(kernel: 'CUfunction', states: torch.Tensor, shape: tuple[int, ...], de
         out = torch.empty(shape, device=dev, dtype=torch.float32)
         args = (starts.data_ptr(), out.data_ptr(), out.numel(), _rounds(n))
         types = (ct.c_void_p, ct.c_void_p, ct.c_int, ct.c_int)
-        stream = gpu.driver_stream_address(dev)
-        _check(driver.cuLaunchKernel(kernel, len(starts), 1, 1, 104, 1, 1, 0, stream, (args, types), 0))
+        gpu.launch_compiled(kernel, dev, len(starts), 104, args, types)
     return out
 
 
 @lru_cache(maxsize=None)
-def _verified(index: int) -> 'CUfunction | None':
-    dev = torch.device("cuda", index)
+def _verified(dev: torch.device) -> object | None:
     try:
         with gpu.use(dev):
-            kernel = _compile(dev)
+            kernel = gpu.compile_kernel(dev, Path(__file__).with_suffix(".cu").read_bytes(), b"replay")
         for n in (131072, 131073, 131080, 131087):
             g = torch.Generator(device="cpu").manual_seed(0)
             for states in _states(n, 2, 0):
@@ -213,7 +179,7 @@ def _verified(index: int) -> 'CUfunction | None':
 class Draws:
     """Indexable draws with no persistent device allocation."""
 
-    def __init__(self, kernel: 'CUfunction', shape: tuple[int, ...], count: int, dev: torch.device | str) -> None:
+    def __init__(self, kernel: object, shape: tuple[int, ...], count: int, dev: torch.device | str) -> None:
         self.kernel, self.shape, self.dev = kernel, shape, dev
         self.states = prepare(math.prod(shape))[:count]
 
@@ -237,11 +203,11 @@ def draws(shape: tuple[int, ...], count: int, dev: torch.device | str) -> 'Draws
     with gpu.use(dev):
         if gpu.stream_capturing():
             return None
-        index = gpu._index(dev).index
-        kernel = _verified(index)
+        dev = gpu._index(dev)
+        kernel = _verified(dev)
         if kernel is not None:
             try:
-                return Draws(kernel, shape, count, torch.device("cuda", index))
+                return Draws(kernel, shape, count, dev)
             except (ValueError, MemoryError):
                 return None
     return None
