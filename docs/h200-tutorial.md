@@ -45,3 +45,12 @@ GPU samples cover the whole device. Both samplers can miss short peaks.
 For bit-level validation, compare map voxels, particle arrays and FSC curves
 from jobs with identical inputs. Similar scores alone cannot establish that
 these outputs match.
+
+For isolated comparisons, `CELERIS_CHAIN_STORED=1` combines eligible stored
+movie stages. `CELERIS_GB300_SHIFT_PACK=1` requests paired shift loads on
+SM103. Leave both unset for the standard comparison. Set
+`CELERIS_MOTION_FUSED=0`, `CELERIS_CUDA_LBFGS=0`,
+`CELERIS_TOMO_AXIS_CURVE=0` or `CELERIS_TOMO_HOLDOUT=0` to disable fused
+motion, device L-BFGS, the tilt-axis curve or the tilt holdout path
+respectively. See the [compute path settings](../DEVELOPING.md#comparing-compute-paths)
+for the refinement and loader controls.
