@@ -7,12 +7,24 @@
 import math
 
 import numpy as np
+import pytest
 import torch
 
 from celeris import gpu
 from celeris import diagnostics as dg
 from celeris.abinitio import euler_to_matrix
 from celeris.localres import grid_median, localres, window_crossing
+
+
+@pytest.fixture(autouse=True)
+def _host_memory_steady(monkeypatch):
+    """On the CPU the working-memory budget of local resolution is min(memory_mb, 0.4 x the host's free memory less its
+    headroom of 10 % of the total, at least 1.5 GB): on a small shared runner (a GitHub macOS runner with several test
+    workers) that reading fell below the headroom and a window of 11 MiB was refused. These tests measure the estimate,
+    not the host: on the CPU the free-memory reading is fixed at 8 GiB, so the budgets follow memory_mb."""
+    from celeris import engine
+    real = engine.gpu_free
+    monkeypatch.setattr(engine, "gpu_free", lambda dev: real(dev) if gpu.is_gpu(dev) else 8 << 30)
 
 
 def _crossing(f, box_a, thr=0.143):

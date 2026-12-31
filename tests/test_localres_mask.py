@@ -23,6 +23,17 @@ from celeris.jobinputs import local_resolution_path
 from celeris.maputil import read_mrc
 from celeris.project import Project
 
+
+@pytest.fixture(autouse=True)
+def _host_memory_steady(monkeypatch):
+    """On the CPU the working-memory budget of local resolution is min(memory_mb, 0.4 x the host's free memory less its
+    headroom of 10 % of the total, at least 1.5 GB): on a small shared runner (a GitHub macOS runner with several test
+    workers) that reading fell below the headroom and a window of 11 MiB was refused. These tests measure the estimate,
+    not the host: on the CPU the free-memory reading is fixed at 8 GiB, so the budgets follow memory_mb."""
+    from celeris import engine, gpu as _gpu
+    real = engine.gpu_free
+    monkeypatch.setattr(engine, "gpu_free", lambda dev: real(dev) if _gpu.is_gpu(dev) else 8 << 30)
+
 N, APIX = 64, 2.0
 C = N * APIX / 2
 GOOD, BAD, WEAK = (-16.0, 0.0, 0.0), (16.0, 0.0, 0.0), (0.0, 38.0, 0.0)     # domain centres (x, y, z) from the centre
