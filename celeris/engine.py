@@ -955,7 +955,7 @@ def ctf_2d(p: torch.Tensor, optics: Optics, fy: torch.Tensor, fx: torch.Tensor, 
             and not (optics.refocus or optics.phase_flip or optics.premultiplied)
             and p.dtype == da.dtype == ang.dtype == s2.dtype == torch.float32 and p.device == s2.device
             and not (p.requires_grad or da.requires_grad or s2.requires_grad or ang.requires_grad)
-            and not torch.are_deterministic_algorithms_enabled() and os.getenv("CELERIS_CTF_PLANE", "1") != "0"):
+            and not torch.are_deterministic_algorithms_enabled() and os.getenv("CELERIS_CTF_PLANE") == "1"):
         if gpu.sm80_or_newer(p.device) and splat.enabled(p):
             with gpu.optional_kernel("CTF plane"):
                 quartic = quartic_phase(optics, sx, sy) if aberrations else -0.5 * math.pi * cs * lam ** 3 * s2 * s2
