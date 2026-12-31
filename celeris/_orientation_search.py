@@ -63,7 +63,7 @@ def _direct_panel(
     """Fuse Volume.project with packing when no residual centring phase is needed."""
     from .abinitio import Volume
 
-    if (type(ref) is not Volume or ref.cres is not None or angles.requires_grad or not angles.is_cuda
+    if (type(ref) is not Volume or ref.cres is not None or angles.requires_grad or not gpu.uses_cuda(angles.device)
             or not len(angles) or os.environ.get("CELERIS_DIRECT_PANEL", "1") == "0"):
         return None
     ft = ref._projection_storage()

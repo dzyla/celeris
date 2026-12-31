@@ -504,7 +504,7 @@ def local_filter(v: torch.Tensor, lres: torch.Tensor, apix: float, n_levels: int
     kk, inv = torch.unique(kk, return_inverse=True)
     from . import splat
     inv = inv.int()
-    arch = gpu.nvidia_arch(dev) if v.is_cuda and b >= 128 else None
+    arch = gpu.nvidia_arch(dev) if gpu.uses_cuda(v.device) and b >= 128 else None
     compact = (arch and arch[1][0] >= 8 and v.dtype == lres.dtype == torch.float32
                and not (v.requires_grad or lres.requires_grad) and b * b * h < 2**30 and splat.enabled(v))
     dense = None

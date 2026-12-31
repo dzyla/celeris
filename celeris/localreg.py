@@ -242,7 +242,7 @@ def _band_grid(n: int, k_up: float) -> int:
 def _resize_band(ft: torch.Tensor, n: int) -> torch.Tensor | None:
     """One pass over the destination, including the zeros. Keep offsets within signed int32."""
     m = ft.shape[0]
-    if (not ft.is_cuda or ft.is_conj() or ft.is_neg()
+    if (not gpu.uses_cuda(ft.device) or ft.is_conj() or ft.is_neg()
             or min(n, m) % 2 or min(n, m) < 2 or max(n, m) ** 2 * (max(n, m) // 2 + 1) >= 2**31
             or not _band_layout(ft, m, limit=2**31)):
         return None
@@ -406,7 +406,7 @@ def _gain_indices(mask: torch.Tensor | None, x: torch.Tensor) -> torch.Tensor | 
     indices = (mask.flatten() > 0.5).nonzero().flatten()
     if not len(indices) or len(indices) == mask.numel():
         return None
-    dtype = torch.int32 if x.is_cuda and mask.numel() < 2**31 else torch.long
+    dtype = torch.int32 if gpu.uses_cuda(x.device) and mask.numel() < 2**31 else torch.long
     return indices.to(device=x.device, dtype=dtype)
 
 

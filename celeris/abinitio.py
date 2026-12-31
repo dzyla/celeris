@@ -1267,7 +1267,7 @@ class Volume:
             # Permute the small index arrays before gathering any particle data.
             order = self._tile_order(flat, keep.shape[1])
             flat, fxk, fyk, chk, hwk, kx, ky = (v[order] for v in (flat, fxk, fyk, chk, hwk, kx, ky))
-        if (cr is None and x.is_cuda and x.dtype == torch.complex64 and ctf.dtype == torch.float32
+        if (cr is None and gpu.uses_cuda(x.device) and x.dtype == torch.complex64 and ctf.dtype == torch.float32
                 and x.shape == ctf.shape and x.shape[1:] == keep.shape and n * flat.numel() >= (1 << 22)
                 and x.device == ctf.device == flat.device and x.is_contiguous() and ctf.is_contiguous()
                 and not (x.is_conj() or x.is_neg() or ctf.is_neg() or x.requires_grad or ctf.requires_grad)
@@ -2265,7 +2265,7 @@ def _noise_fft_reader(dev: torch.device, mask: torch.Tensor, count: int) -> Call
 def _randomised_spectrum(ft: torch.Tensor, ph: torch.Tensor, replace: torch.Tensor | None) -> torch.Tensor:
     """Apply the phase of a disposable noise FFT, optionally only above a cutoff."""
     reuse = ft.shape == ph.shape and ft.dtype == ph.dtype and not (ft.requires_grad or ph.requires_grad)
-    if (reuse and replace is not None and ft.is_cuda and ft.dtype == torch.complex64
+    if (reuse and replace is not None and gpu.uses_cuda(ft.device) and ft.dtype == torch.complex64
             and replace.dtype == torch.bool and ft.device == ph.device == replace.device
             and ft.ndim == 3 and ft.shape == replace.shape and ft.stride() == ph.stride()
             and (ft.stride() == replace.stride() or replace.is_contiguous())
@@ -4053,7 +4053,7 @@ class _IterState:
             # A device transfer owns fresh storage. CPU snapshots must
             # also be independent of later in-place updates.
             data = x.detach()
-            host = gpu.host_volume(data) if x.is_cuda else data.to("cpu", copy=True)
+            host = gpu.host_volume(data) if gpu.uses_cuda(x.device) else data.to("cpu", copy=True)
             return ("t", host, x.device)
         if isinstance(x, (list, tuple)):
             return ("l", type(x), [_IterState._host(y) for y in x])

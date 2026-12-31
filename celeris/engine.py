@@ -230,7 +230,7 @@ def ordered_batch_budget(dev: torch.device | str) -> int | None:
     Reserve at most a quarter of the configured allowance for a batch, up to 8 GB.
     The loader and fitting loops still retry a smaller batch on actual exhaustion.
     """
-    if not torch.are_deterministic_algorithms_enabled() or torch.device(dev).type != "cuda":
+    if not torch.are_deterministic_algorithms_enabled() or not gpu.uses_cuda(dev):
         return None
     total = gpu.total_memory(dev)
     share = gpu_share(total)

@@ -1383,7 +1383,7 @@ def shortlist_density(samples: torch.Tensor, edge: float, threshold: float) -> t
 
 def correlation_reference(ref: torch.Tensor) -> torch.Tensor:
     """Pack a reused CUDA spectrum once in the layout of batched real FFTs."""
-    if (ref.is_cuda and ref.dtype == torch.complex64 and not ref.requires_grad and ref.nbytes <= 512 << 20
+    if (gpu.uses_cuda(ref.device) and ref.dtype == torch.complex64 and not ref.requires_grad and ref.nbytes <= 512 << 20
             and not torch.is_autocast_enabled() and not torch.are_deterministic_algorithms_enabled()):
         if gpu.nvidia_arch(ref.device) is not None and enabled(ref):
             try:
@@ -1395,7 +1395,7 @@ def correlation_reference(ref: torch.Tensor) -> torch.Tensor:
 
 def cross_spectrum(ref: torch.Tensor, batch: torch.Tensor) -> torch.Tensor:
     """Multiply by the conjugate without materializing a conjugated FFT batch."""
-    if (batch.is_cuda and batch.dtype == ref.dtype == torch.complex64
+    if (gpu.uses_cuda(batch.device) and batch.dtype == ref.dtype == torch.complex64
             and batch.shape[1:] == ref.shape and 0 < batch.numel() < 2**30
             and _raw_inputs(ref, batch)
             and not torch.is_autocast_enabled() and not torch.are_deterministic_algorithms_enabled()

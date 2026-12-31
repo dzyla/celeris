@@ -730,7 +730,7 @@ def _cut(R: torch.Tensor, pos_px: torch.Tensor, bi: int, sign: float = 1.0, crop
     d = pos_px - i0.float()                                                         # (B, n, 2)
     px = torch.exp((2j * math.pi) * (kx[0] * d[..., 0, None])) * sign
     py = torch.exp((2j * math.pi) * (ky[:, 0] * d[..., 1, None]))
-    if (R.is_cuda and R.dtype == torch.float32 and R.is_contiguous() and not R.requires_grad and not R.is_neg()
+    if (gpu.uses_cuda(R.device) and R.dtype == torch.float32 and R.is_contiguous() and not R.requires_grad and not R.is_neg()
             and ny > 0 and nx > 0 and i0.shape == (B, n, 2) and i0.device == dev
             and px.shape == (B, n, bw // 2 + 1) and py.shape == (B, n, bw)
             and 0 < B <= 65535 and 0 < bw <= bi and B * bi * (bi // 2 + 1) < 2**30
@@ -1883,7 +1883,7 @@ class _Writer:
 def _polish_sum(x: torch.Tensor, weights: torch.Tensor | None, px: torch.Tensor, py: torch.Tensor) -> torch.Tensor:
     """Move frames along fitted tracks and sum. Defocus-corrected inputs are already weighted."""
     b, n, h, w = x.shape
-    if (weights is not None and x.is_cuda and 4 <= n <= 48 and n % 4 == 0
+    if (weights is not None and gpu.uses_cuda(x.device) and 4 <= n <= 48 and n % 4 == 0
             and 4_000_000 <= x.numel() < 2**30 and weights.shape == (n, h, w)
             and px.shape == (b, n, w) and py.shape == (b, n, h)
             and weights.dtype == torch.float32 and x.dtype == px.dtype == py.dtype == torch.complex64
@@ -1917,7 +1917,7 @@ class _OpticalCorrection:
         # Allow for 44 complex Taylor grids, group phases, static input
         # and output batches, FFT work areas and the track graph.
         budget = b * b * (256 + 4 * len(self.fit.odd) + 40 * self.batch) + (512 << 20)
-        if (self.enabled and img.is_cuda and img.dtype == torch.float32 and not img.requires_grad
+        if (self.enabled and gpu.uses_cuda(img.device) and img.dtype == torch.float32 and not img.requires_grad
                 and 0 < n <= self.batch <= 64 and 64 <= b <= 512 and self.spare > budget
                 and not torch.is_autocast_enabled() and not torch.are_deterministic_algorithms_enabled()
                 and gpu.sm80_or_newer(img.device) and splat.enabled(img)):

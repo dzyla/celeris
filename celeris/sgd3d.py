@@ -804,7 +804,7 @@ def _insert_poses(
     weights: torch.Tensor, kmax: float, ph: torch.Tensor, ops: list,
 ) -> None:
     """Backproject the batch at every kept pose with its posterior weight."""
-    if (x.is_cuda and x.dtype == torch.complex64 and ctf.dtype == weights.dtype == torch.float32
+    if (gpu.uses_cuda(x.device) and x.dtype == torch.complex64 and ctf.dtype == weights.dtype == torch.float32
             and not torch.are_deterministic_algorithms_enabled()):
         rows = torch.arange(len(x), device=x.device)
         if volume.insert_support(x, ctf, rows, rotations, shifts, weights, weights, kmax, ph, ops):

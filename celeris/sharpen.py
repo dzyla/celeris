@@ -758,7 +758,7 @@ def _plot_pool(half: torch.Tensor | np.ndarray) -> AbstractContextManager:
     from concurrent.futures import ThreadPoolExecutor
     from contextlib import nullcontext
 
-    if torch.is_tensor(half) and half.is_cuda and half.numel() >= 128 ** 3:
+    if torch.is_tensor(half) and gpu.uses_cuda(half.device) and half.numel() >= 128 ** 3:
         return ThreadPoolExecutor(1, thread_name_prefix="sharpen-plot")
     return nullcontext()
 
@@ -1028,7 +1028,7 @@ def _sharpen_diagnostics(
         # Keep the host copy for plotting and use the already clipped
         # device mask for the window measurements.
         lres = local_resolution(out, h1, h2, r, apix, s, tag, log, origin_a=org, plot_pool=pool,
-                                device_mask=mask if torch.is_tensor(mask) and mask.is_cuda else None)
+                                device_mask=mask if torch.is_tensor(mask) and gpu.uses_cuda(mask.device) else None)
     return dfsc_summ, lres
 
 
