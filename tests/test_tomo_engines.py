@@ -441,7 +441,8 @@ def test_engines_align_at_the_common_line_axis(thin_series, monkeypatch):
                               np.zeros(T), sh.copy(), dict(method=method, landmarks=0, seconds=0.0, quality={}),
                               np.full(T, psi), TILTS.copy())
 
-    def fake_align(images, apix, tilt, psi0, s, device=None, log=None, slopes=None, hand=-1.0):
+    def fake_align(images, apix, tilt, psi0, s, device=None, log=None, slopes=None, hand=-1.0,
+                   *, _landmark_cache: dict | None = None) -> ta.AlignResult:
         calls["align"].append((round(psi0, 2), s.fit_psi))
         return res(PSI + 1.5 if s.fit_psi else psi0, "patches")
 
