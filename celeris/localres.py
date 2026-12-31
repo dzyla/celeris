@@ -129,7 +129,7 @@ def grid_median(g: torch.Tensor, r: int = 1, slab: int = 8) -> torch.Tensor:
     for z in range(0, n, slab):
         z1 = min(n, z + slab)
         nb = p[z:z1 + 2 * r].unfold(0, k, 1).unfold(1, k, 1).unfold(2, k, 1).reshape(z1 - z, n, n, -1)
-        out[z:z1] = torch.exp(torch.nanmedian(nb, -1).values)
+        out[z:z1] = torch.exp(gpu.nanmedian(nb, -1))
     return torch.where(torch.isnan(g), g, out)
 
 

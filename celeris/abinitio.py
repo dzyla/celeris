@@ -35,7 +35,7 @@ import torch.nn.functional as F
 from . import gpu, splat
 from .clock import since
 from .engine import TWO_PI, ctf_2d, freqs, has_bfactor, gpu_free, rot_grid, soft_circle, upsample2, release_cache
-from .engine import box_for_memory, gpu_free_alone
+from .engine import box_for_memory, gpu_free_alone, ordered_batch_budget
 from .maputil import resolution_from_fsc  # noqa: F401 - ab.resolution_from_fsc
 from .maputil import bridge_dip, bridge_rule, kgrid3, tight_mask_dip
 from .maputil import write_mrc as _save_mrc
@@ -3962,7 +3962,6 @@ def global_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs
     cur_ll = torch.zeros(n, device=dev)
     A, t = A.to(dev), t.to(dev)
     Fb = int(band.sum())
-    from .engine import ordered_batch_budget
     free = ordered_batch_budget(dev)
     if free is None:
         free = _free(dev, release=not cache_free)
@@ -6899,7 +6898,11 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                                                       + fyv[None, :, None] * sg_s[:, 1, None, None])).reshape(Sh_, -1)
                 Ef = eful_["E"]
                 bb, bh_ = xf.shape[1], xf.shape[2]
-                pc = int(max(16, min(2048, _free(d) / (bb * bh_ * 8 * 8))))
+                per_row = bb * bh_ * 8 * 8
+                budget = ordered_batch_budget(d)
+                if budget is None:
+                    budget = _free(d)
+                pc = int(max(16, min(2048, budget / per_row)))
                 pc = gpu.limit_batch(d, pc, bb * bh_ * 8 * 8)
                 for c0 in range(0, len(uq), pc):
                     g_, r_, j_ = G[c0:c0 + pc], pr[c0:c0 + pc], pj[c0:c0 + pc]
@@ -9617,7 +9620,9 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                 per = M * J * Fb * 8 * 4 + M * J * Sh * 8
                 if shp_:        # one search (J slices) and every model at the kept rotations
                     per = (J + M * T_sh) * Fb * 8 * 4 + M * J * 9 * 4 + (J + M * T_sh) * Sh * 8
-                bt = gpu.limit_batch(d, int(max(8, min(batch, _free(d) / 4 / per))), per)
+                budget = ordered_batch_budget(d)
+                free = _free(d) if budget is None else budget
+                bt = gpu.limit_batch(d, int(max(8, min(batch, free / 4 / per))), per)
                 i = lo
                 while i < hi:
                     i2 = min(i + bt, hi)

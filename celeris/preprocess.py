@@ -1623,14 +1623,7 @@ def _line_rows(L: torch.Tensor, ok: torch.Tensor) -> tuple[torch.Tensor, float]:
     ds = []
     for sgn in (-1, 1):                                # above, below: each side's own median
         refs = torch.stack([padded[o + sgn * k:o + sgn * k + ny] for k in range(4, o + 1, 2)])
-        if refs.is_cuda and torch.are_deterministic_algorithms_enabled():
-            # CUDA nanmedian also computes nondeterministic indices. NaNs sort last,
-            # so take the lower middle valid value (index zero for an all-NaN column).
-            middle = ((~refs.isnan()).sum(0, keepdim=True).clamp_min_(1) - 1) // 2
-            median = refs.sort(dim=0, stable=True).values.gather(0, middle)[0]
-        else:
-            median = torch.nanmedian(refs, dim=0).values
-        ds.append(seg - median)
+        ds.append(seg - gpu.nanmedian(refs, 0))
         del refs
     del padded
     fin = torch.isfinite(ds[0]) & torch.isfinite(ds[1])

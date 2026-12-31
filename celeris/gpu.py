@@ -191,6 +191,15 @@ def is_gpu(dev) -> bool:
     return _tdev(dev).type in ("cuda", "xpu", "mps")
 
 
+def nanmedian(x: torch.Tensor, dim: int) -> torch.Tensor:
+    """Lower median over valid values, without CUDA nanmedian's unordered index selection."""
+    if not x.is_cuda or not torch.are_deterministic_algorithms_enabled() or not x.size(dim):
+        return torch.nanmedian(x, dim).values
+    # NaNs sort last. For an all-NaN slice index zero also returns NaN.
+    middle = ((~x.isnan()).sum(dim, keepdim=True).clamp_min_(1) - 1) // 2
+    return x.sort(dim=dim, stable=True).values.gather(dim, middle).squeeze(dim)
+
+
 def weighted_bins(index: torch.Tensor, weights: torch.Tensor, minlength: int = 0) -> torch.Tensor:
     """Weighted bincount with a fixed reduction order when deterministic algorithms are enabled."""
     if not index.is_cuda or not torch.are_deterministic_algorithms_enabled():
