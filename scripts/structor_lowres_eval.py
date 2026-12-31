@@ -107,7 +107,7 @@ def run(argv):
 
 
 def _load(spec, entries):
-    path, name = spec.split(":")
+    path, name = spec.rsplit(":", 1)                # (a Windows path has its own colon: C:\...)
     rows = {r["emdb"]: r for r in json.load(open(os.path.join(path, "rows.json")))}
     return name, rows
 

@@ -169,6 +169,9 @@ def test_encode_frames(tmp_path):
     assert out["frames"] == 3 and os.path.isfile(os.path.join(base, "three.mp4")) and not os.path.isdir(os.path.join(base, ".frames", mid))
 
 
+NOFOLLOW = {"follow_symlinks": False} if os.utime in os.supports_follow_symlinks else {}   # (Windows: utime has no such option)
+
+
 def test_only_frame_folders_begin_made_are_removed(tmp_path):
     """begin drops frame folders older than a day, and cancel / finish drop a movie's: only folders begin made (a movie
     id holding its mark). Another folder under .frames, one named like an id without the mark, and a link were
@@ -184,7 +187,7 @@ def test_only_frame_folders_begin_made_are_removed(tmp_path):
     os.symlink(str(outside), os.path.join(root, "fedcba9876543210"))
     old = studio_movie.begin(base)
     for d in ("notes", "0123456789abcdef", "fedcba9876543210", old):
-        os.utime(os.path.join(root, d), (1.0, 1.0), follow_symlinks=False)
+        os.utime(os.path.join(root, d), (1.0, 1.0), **NOFOLLOW)
     new = studio_movie.begin(base)                                       # (cleans up what is older than a day)
     assert not os.path.exists(os.path.join(root, old)) and os.path.isdir(os.path.join(root, new))
     assert os.path.isfile(os.path.join(root, "notes", "keep.txt")) and os.path.isdir(os.path.join(root, "0123456789abcdef"))

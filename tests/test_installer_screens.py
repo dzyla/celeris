@@ -261,6 +261,7 @@ def world(monkeypatch, tmp_path):
     # no "Add ~/.local/bin to the PATH?" question: whether it comes depended on a celeris on the runner's PATH (the
     # links are made only without one); path_step has tests of its own
     monkeypatch.setattr(F, "login_profile", lambda *a, **k: None)
+    monkeypatch.setattr(installer, "_darwin_mounts", lambda: [])   # (macOS: /sbin/mount would reach a faked subprocess.run)
     _own_home(monkeypatch, tmp_path / "home")
     state["prefix"] = str(tmp_path / "Celeris dir")
     state["log"] = os.path.join(state["prefix"], "install.log")

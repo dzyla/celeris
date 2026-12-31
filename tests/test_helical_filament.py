@@ -329,26 +329,33 @@ def test_a_closed_ring_is_traced_once_and_the_tracer_returns():
     """A tube bent into a ring (radius 3 to 8 widths): no edge, no earlier trace and no gap ever ended the trace - the
     Pick job never returned (radius 4, 6, 8 widths without CTF), or came back with the ring several laps long as one
     filament (radius 3: 2.3 laps). A trace stops where it meets its own path."""
-    import signal
+    import threading
     n, apix, width = 1024, 2.0, 100.0
     yy, xx = np.mgrid[:n, :n].astype(np.float64)
     r = np.hypot(yy - n / 2, xx - n / 2) * apix
     noise = np.random.default_rng(0).standard_normal((n, n))
 
-    def late(*a):
-        raise TimeoutError("the tracer did not return")
-    old = signal.signal(signal.SIGALRM, late)
-    try:
-        for rw in (3.0, 4.0, 6.0, 8.0):
-            prof = np.sqrt(np.clip((0.5 * width) ** 2 - (r - rw * width) ** 2, 0, None)) / (0.5 * width)
-            mic = torch.as_tensor(-prof + noise, dtype=torch.float32, device=gpu.default())
-            signal.alarm(120)
-            c = fl.filament_candidates(mic, apix, width, 44.0)
-            signal.alarm(0)
-            lens = [float(np.linalg.norm(np.diff(t[~np.isnan(t).any(1)], axis=0), axis=1).sum()) for t in c.traces]
-            circ = 2 * np.pi * rw * width
-            # (radius 3 widths, at the bend limit: the trace spirals inwards off its own path, 2.2 laps, and ends)
-            assert lens and 0.8 * circ < max(lens) < (1.6 if rw > 3 else 3.0) * circ, (rw, sorted(lens)[-3:], circ)
-    finally:
-        signal.alarm(0)
-        signal.signal(signal.SIGALRM, old)
+    def traced(mic):                             # (a watchdog thread, not SIGALRM: Windows has no alarm signal)
+        got = {}
+
+        def run():
+            try:
+                got["c"] = fl.filament_candidates(mic, apix, width, 44.0)
+            except BaseException as e:           # noqa: BLE001 - raised again in the test
+                got["e"] = e
+        t = threading.Thread(target=run, daemon=True, name="tracer")
+        t.start()
+        t.join(600)                              # (a hang guard: it returns as soon as the tracer does)
+        if t.is_alive():
+            raise TimeoutError("the tracer did not return")
+        if "e" in got:
+            raise got["e"]
+        return got["c"]
+    for rw in (3.0, 4.0, 6.0, 8.0):
+        prof = np.sqrt(np.clip((0.5 * width) ** 2 - (r - rw * width) ** 2, 0, None)) / (0.5 * width)
+        mic = torch.as_tensor(-prof + noise, dtype=torch.float32, device=gpu.default())
+        c = traced(mic)
+        lens = [float(np.linalg.norm(np.diff(t[~np.isnan(t).any(1)], axis=0), axis=1).sum()) for t in c.traces]
+        circ = 2 * np.pi * rw * width
+        # (radius 3 widths, at the bend limit: the trace spirals inwards off its own path, 2.2 laps, and ends)
+        assert lens and 0.8 * circ < max(lens) < (1.6 if rw > 3 else 3.0) * circ, (rw, sorted(lens)[-3:], circ)

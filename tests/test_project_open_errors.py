@@ -44,6 +44,10 @@ def dash(tmp_path, monkeypatch):
     webapp.stop_background()
 
 
+ACCOUNT = hasattr(os, "getuid")    # (a client is taken for the dashboard's OS account by its socket's uid: not on Windows,
+                                   # where webapp _is_account never matches - those checks run on Linux / macOS only)
+
+
 def _as_account(app, monkeypatch):
     """A client the dashboard takes for its own OS account (a loopback socket of this uid: webapp _is_account)."""
     from fastapi.testclient import TestClient
@@ -158,9 +162,11 @@ def test_a_truncated_job_file_is_named(tmp_path, dash, monkeypatch, terminal):
     assert any(rec.exc_info and rec.exc_info[0] is json.JSONDecodeError and p.root in rec.getMessage()
                for rec in terminal), terminal
     assert p.root not in app.state.serving
-    assert jf in looked and not any(os.path.basename(f).startswith("project.db") for f in looked), looked
-    d = _detail(_as_account(app, monkeypatch).post("/api/project/open", json=dict(root=p.root)))
-    assert os.path.relpath(jf, p.root) in d and "JSONDecodeError" in d, d
+    assert os.path.normpath(jf) in [os.path.normpath(f) for f in looked], looked     # (jobs/NNN joined: \ and / on Windows)
+    assert not any(os.path.basename(f).startswith("project.db") for f in looked), looked
+    if ACCOUNT:
+        d = _detail(_as_account(app, monkeypatch).post("/api/project/open", json=dict(root=p.root)))
+        assert os.path.relpath(jf, p.root) in d and "JSONDecodeError" in d, d
     monkeypatch.setattr(Project, "__init__", orig)
     r = c.post("/api/project/open", json=dict(root=p.root))           # the open itself does not read job files
     assert r.status_code == 200 and r.json()["root"] == p.root, r.text
@@ -195,8 +201,9 @@ def test_any_other_error_is_said_and_logged(tmp_path, dash, monkeypatch, termina
             break
     assert q.status_code == 500 and "An unexpected error stopped the open (RuntimeError)" in _detail(q), q.text
     slow.clear()
-    d = _detail(_as_account(app, monkeypatch).post("/api/project/open", json=dict(root=p.root)))
-    assert "RuntimeError: something odd in /elsewhere/private/thing" in d, d
+    if ACCOUNT:
+        d = _detail(_as_account(app, monkeypatch).post("/api/project/open", json=dict(root=p.root)))
+        assert "RuntimeError: something odd in /elsewhere/private/thing" in d, d
     assert p.root not in app.state.serving
 
 

@@ -14,6 +14,7 @@ import types
 from dataclasses import replace
 
 import numpy as np
+import pytest
 
 from celeris import modelgeom as mg
 from celeris import modelmarkers as mm
@@ -107,6 +108,7 @@ def test_markers_of_a_model_saved_twice_meanwhile(tmp_path, monkeypatch):
     assert d["n_atoms"] == 5 and d["stamp"][1] == 2.0
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows measures in a process per request (modelmarkers._measure)")
 def test_markers_helper_kept_between_requests(tmp_path):
     """for_job(own_process=True) measures in a helper process kept between requests (a new process per request spent
     most of its time importing torch): two jobs' markers come from the same helper, each written to its cache; the

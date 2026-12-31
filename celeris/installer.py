@@ -1089,6 +1089,11 @@ def parse_mounts(text: str, darwin: bool) -> list[tuple[str, str]]:
     return mounts
 
 
+def _darwin_mounts():
+    """macOS: the mount table, from /sbin/mount (parse_mounts' BSD form)."""
+    return parse_mounts(subprocess.run(["/sbin/mount"], capture_output=True, text=True, timeout=30).stdout, True)
+
+
 def filesystem(path: str, mounts: list[tuple[str, str]] | None = None, case_insensitive: bool | None = None) -> str:
     """The file system of the drive holding path, lower case ("apfs", "exfat", "msdos", "ntfs", "ext4"); "" when it
     cannot be told. mounts: parse_mounts' table (read from the system when None; Windows asks the volume). Paths are
@@ -1112,8 +1117,7 @@ def filesystem(path: str, mounts: list[tuple[str, str]] | None = None, case_inse
                 return ""
             return name.value.lower()
         if mounts is None and sys.platform == "darwin":
-            mounts = parse_mounts(subprocess.run(["/sbin/mount"], capture_output=True, text=True,
-                                                 timeout=30).stdout, True)
+            mounts = _darwin_mounts()
         elif mounts is None:
             with open("/proc/self/mounts", encoding="utf-8", errors="replace") as f:
                 mounts = parse_mounts(f.read(), False)

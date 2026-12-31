@@ -166,7 +166,9 @@ def _measure(root: str, job: str, env: dict):
     import sys
     import types
     from .oomguard import child_env              # (the kernel's first choice when memory runs out, not the dashboard)
-    if _helper_lock.acquire(blocking=False):
+    if os.name != "nt" and _helper_lock.acquire(blocking=False):
+        # (Windows: a process per request, as before the helper - the kept helper did not answer on GitHub's Windows
+        # runner within MEASURE_TIMEOUT_S; tests/test_modelmarkers.py)
         try:
             p = _helper["p"]
             if p is None or p.poll() is not None or _helper["env"] != env:

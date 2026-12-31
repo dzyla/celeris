@@ -143,6 +143,11 @@ class _H(http.server.BaseHTTPRequestHandler):
             pass
 
 
+SOCKET_SLACK = 256 << 10   # (the test server counts what it writes into a connection: a range the client closes at its
+                           # segment's end or splits keeps up to a socket buffer it never reads - larger on macOS,
+                           # 13-53 KB over on GitHub's runner; a whole file fetched again is far above)
+
+
 @pytest.fixture
 def server(tmp_path, monkeypatch):
     root = tmp_path / "ebi"
@@ -431,7 +436,7 @@ def test_stop_and_resume_fetches_only_the_rest(server, tmp_path):
     assert (tmp_path / "d" / "data" / "m000.tif").read_bytes() == server.body["data/m000.tif"]
     assert (tmp_path / "d" / "data" / "m001.tif").read_bytes() == server.body["data/m001.tif"]
     # only the rest: what the records held is not fetched again (give or take the md5 file and a segment's overlap)
-    assert server.served <= total - kept + 200_000, (server.served, kept)
+    assert server.served <= total - kept + 200_000 + SOCKET_SLACK, (server.served, kept)
 
 
 def test_a_resume_fetches_again_bytes_its_record_counts_but_the_disk_lost(server, tmp_path, monkeypatch):
@@ -480,7 +485,8 @@ def test_a_resume_fetches_again_bytes_its_record_counts_but_the_disk_lost(server
     assert not r["errors"] and (tmp_path / "d" / "data" / "blob.bin").read_bytes() == body
     assert any("did not match their checksums" in str(x) for x in logs), logs
     again = n - (100_000 // (16 << 10)) * (16 << 10)        # (from the damaged block to the end of its segment)
-    assert len(body) - kept + again <= server.served <= len(body) - kept + again + (64 << 10), (server.served, kept)
+    assert len(body) - kept + again <= server.served <= len(body) - kept + again + (64 << 10) + SOCKET_SLACK, \
+        (server.served, kept)
 
 
 def _refused_kept(r, part, body, d, rel):
