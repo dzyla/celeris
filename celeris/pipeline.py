@@ -42,7 +42,8 @@ import torch
 
 from . import gpu
 from .movieio import _release
-from .movie_worker import _decode_shm, _init_decoder, _noop, _unreadable, _WIN_HANDLES, _WORKER_SHM  # noqa: F401
+from . import movie_worker
+from .movie_worker import _decode_shm, _init_decoder, _noop, _unreadable
 from . import curate
 from . import gainest as ge
 from . import picking as pk
@@ -782,7 +783,7 @@ def _open_decoded(name: str, shape, dt: str):
     a = None
     try:
         a = np.ndarray(shape, np.dtype(dt), buffer=shm.buf)
-        if _WIN_HANDLES:
+        if movie_worker._WIN_HANDLES:
             shm.buf[a.nbytes] = 1
     except BaseException:
         a = None

@@ -16,7 +16,7 @@ import sys
 import numpy as np
 import pytest
 
-from celeris import gpu
+from celeris import gpu, movie_worker
 from celeris import pipeline as pl
 from celeris import preprocess as pp
 from celeris.project import Project
@@ -388,13 +388,13 @@ def _win_like_worker(d):
     from multiprocessing import shared_memory, util
     _WIN_DIR[0] = d
     shared_memory.SharedMemory = _win_like_class()
-    pl._WIN_HANDLES = True
+    movie_worker._WIN_HANDLES = True
     sys.platform = "win32"          # (code that asks sys.platform at each decode takes its Windows branch here)
 
     def end():
-        for shm, _ in list(getattr(pl, "_WORKER_SHM", None) or []):
+        for shm, _ in list(getattr(movie_worker, "_WORKER_SHM", None) or []):
             shm.close()
-        old = getattr(pl, "_WORKER_SHM", None)          # (the code before kept one handle, not a list)
+        old = getattr(movie_worker, "_WORKER_SHM", None)          # (the code before kept one handle, not a list)
         if old is not None and not isinstance(old, list):
             old.close()
     util.Finalize(None, end, exitpriority=10)
@@ -404,7 +404,7 @@ def _win_like_here(monkeypatch, d):
     from multiprocessing import shared_memory
     _WIN_DIR[0] = d
     monkeypatch.setattr(shared_memory, "SharedMemory", _win_like_class())
-    monkeypatch.setattr(pl, "_WIN_HANDLES", True, raising=False)
+    monkeypatch.setattr(movie_worker, "_WIN_HANDLES", True)
 
 
 def _open(name, shape, dt):
@@ -474,7 +474,7 @@ def test_linux_workers_keep_no_handle(tmp_path):
     """Off Windows the worker closes its handle at once (the block lives until the parent unlinks it) and keeps no list."""
     paths = _tifs(tmp_path, 2)
     res = [pl._decode_shm(p) for p in paths]
-    assert not pl._WIN_HANDLES and pl._WORKER_SHM == []
+    assert not movie_worker._WIN_HANDLES and movie_worker._WORKER_SHM == []
     for k, (name, shape, dt) in enumerate(res):
         shm, a = pl._open_decoded(name, shape, dt)
         assert int(a[0, 0, 0]) == k + 1 and shm.size == a.nbytes      # (no ack byte off Windows)
@@ -576,7 +576,7 @@ def test_one_named_gpu_runs_the_chain_there(tmp_path, monkeypatch):
     one device the worker made no device current and every stage ran on gpu.default() - GPU 0. The single worker now
     runs inside gpu.use(devs[0])."""
     import contextlib
-    from celeris import gpu
+    from celeris import gpu, movie_worker
     rng = np.random.default_rng(0)
     f = tmp_path / "raw" / "m.tif"
     f.parent.mkdir(parents=True, exist_ok=True)
@@ -612,7 +612,7 @@ def test_gain_estimate_runs_on_the_chains_gpu(tmp_path, monkeypatch):
     chain's device was made current - on GPU 0, or on the CPU when GPU 0 was full. It runs inside gpu.use(devs[0])."""
     import contextlib
     from celeris import gainest as ge
-    from celeris import gpu
+    from celeris import gpu, movie_worker
     rng = np.random.default_rng(0)
     f = tmp_path / "raw" / "m.tif"
     f.parent.mkdir(parents=True, exist_ok=True)
