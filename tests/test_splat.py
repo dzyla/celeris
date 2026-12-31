@@ -856,3 +856,29 @@ def test_score_inputs(shared: bool, no_kernel_fallback: None) -> None:
         q, power = splat.score_inputs(x, phase, ctf, inv)
         assert torch.equal(q, x.conj() * phase * (ctf * inv))
         assert torch.equal(power, ctf * (ctf * inv))
+
+
+def test_tomo_window_bits(kernels: str) -> None:
+    """Exercise both kernels directly, including padding, row boundaries and a partial block."""
+    if not gpu.sm80_or_newer(kernels):
+        pytest.skip("Tomography windows require SM80 or later")
+    from celeris.tomo_refine_terms import _sample_origins
+
+    rng = torch.Generator(device=kernels).manual_seed(47)
+    opts = dict(device=kernels, generator=rng)
+    m, rotations, freqs, width = 7, 11, 43, 13
+    x = torch.randn(m, freqs, dtype=torch.complex64, **opts)
+    proj = torch.randn(m, rotations, freqs, dtype=torch.complex64, **opts)
+    rc = torch.randperm(width**2, **opts)[:freqs]
+    padded = splat.tomo_spectrum(x, proj, rc, width**2)
+    expected = torch.zeros_like(padded)
+    expected[:, rc] = (x[:, None] * proj).flatten(0, 1)
+    assert torch.equal(padded.view(torch.int32), expected.view(torch.int32))
+
+    grid = torch.randn(padded.shape, **opts).view(m, rotations, -1)
+    xy = torch.randint(width - 1, (m, 2, freqs), **opts)
+    frac = torch.rand(m, 2, freqs, **opts)
+    index = (xy[:, 1] * width + xy[:, 0]).int()
+    actual = splat.tomo_origins(grid, index, frac, width)
+    expected = _sample_origins(grid, xy, frac, width, None)
+    assert torch.equal(actual.view(torch.int32), expected.view(torch.int32))
